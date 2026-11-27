@@ -1,0 +1,1780 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Chess Club",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/players": {
+      "get": {
+        "summary": "GET players",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST players",
+        "responses": {
+          "201": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firstName": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "slug": {
+                    "type": "string",
+                    "maxLength": 180
+                  },
+                  "bio": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "initialRating": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4000
+                  }
+                },
+                "required": [
+                  "firstName",
+                  "lastName"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/players/{id}": {
+      "get": {
+        "summary": "GET players/{id}",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "summary": "PATCH players/{id}",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firstName": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "slug": {
+                    "type": "string",
+                    "maxLength": 180
+                  },
+                  "bio": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "userId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE players/{id}",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/players/{id}/statistics": {
+      "get": {
+        "summary": "GET players/{id}/statistics",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/players/{id}/rating-history": {
+      "get": {
+        "summary": "GET players/{id}/rating-history",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/rankings": {
+      "get": {
+        "summary": "GET rankings",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      }
+    },
+    "/season-standings": {
+      "get": {
+        "summary": "GET season-standings",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "seasonId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/seasons": {
+      "get": {
+        "summary": "GET seasons",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST seasons",
+        "responses": {
+          "201": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "endsAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "name",
+                  "startsAt",
+                  "endsAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tournaments": {
+      "get": {
+        "summary": "GET tournaments",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST tournaments",
+        "responses": {
+          "201": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "ROUND_ROBIN",
+                      "LEAGUE_PLAYOFFS",
+                      "SINGLE_ELIMINATION"
+                    ]
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "playerIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "uniqueItems": true,
+                    "minItems": 2,
+                    "maxItems": 128
+                  },
+                  "seasonId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "legs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  },
+                  "rated": {
+                    "type": "boolean"
+                  },
+                  "public": {
+                    "type": "boolean"
+                  },
+                  "modality": {
+                    "type": "string",
+                    "enum": [
+                      "GENERAL",
+                      "BULLET",
+                      "BLITZ",
+                      "RAPID",
+                      "CLASSICAL"
+                    ]
+                  },
+                  "rules": {
+                    "type": "object"
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "endsAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "name",
+                  "format"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tournaments/{id}": {
+      "get": {
+        "summary": "GET tournaments/{id}",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "summary": "PATCH tournaments/{id}",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tournaments/{id}/entries": {
+      "get": {
+        "summary": "GET tournaments/{id}/entries",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST tournaments/{id}/entries",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "playerIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "uniqueItems": true,
+                    "minItems": 2,
+                    "maxItems": 128
+                  }
+                },
+                "required": [
+                  "playerIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tournaments/{id}/pairings": {
+      "get": {
+        "summary": "GET tournaments/{id}/pairings",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST tournaments/{id}/pairings",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "preview": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tournaments/{id}/standings": {
+      "get": {
+        "summary": "GET tournaments/{id}/standings",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/tournaments/{id}/rounds": {
+      "get": {
+        "summary": "GET tournaments/{id}/rounds",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/tournaments/{id}/playoffs": {
+      "get": {
+        "summary": "GET tournaments/{id}/playoffs",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST tournaments/{id}/playoffs",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/matches": {
+      "get": {
+        "summary": "GET matches",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      }
+    },
+    "/matches/{id}": {
+      "get": {
+        "summary": "GET matches/{id}",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/games": {
+      "get": {
+        "summary": "GET games",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      }
+    },
+    "/games/{id}": {
+      "get": {
+        "summary": "GET games/{id}",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "summary": "PATCH games/{id}",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/games/{id}/results": {
+      "post": {
+        "summary": "POST games/{id}/results",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "1-0",
+                      "0-1",
+                      "1/2-1/2"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "CHECKMATE",
+                      "RESIGNATION",
+                      "TIME",
+                      "STALEMATE",
+                      "DRAW_AGREEMENT",
+                      "THREEFOLD_REPETITION",
+                      "FIFTY_MOVE_RULE",
+                      "INSUFFICIENT_MATERIAL",
+                      "FORFEIT",
+                      "ARBITER_DECISION",
+                      "OTHER"
+                    ]
+                  },
+                  "playedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "pgn": {
+                    "type": "string"
+                  },
+                  "fen": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "result",
+                  "reason",
+                  "playedAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/games/{id}/confirm": {
+      "post": {
+        "summary": "POST games/{id}/confirm",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/games/{id}/revisions": {
+      "post": {
+        "summary": "POST games/{id}/revisions",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "1-0",
+                      "0-1",
+                      "1/2-1/2"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "CHECKMATE",
+                      "RESIGNATION",
+                      "TIME",
+                      "STALEMATE",
+                      "DRAW_AGREEMENT",
+                      "THREEFOLD_REPETITION",
+                      "FIFTY_MOVE_RULE",
+                      "INSUFFICIENT_MATERIAL",
+                      "FORFEIT",
+                      "ARBITER_DECISION",
+                      "OTHER"
+                    ]
+                  },
+                  "playedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "pgn": {
+                    "type": "string"
+                  },
+                  "fen": {
+                    "type": "string"
+                  },
+                  "revisionReason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "result",
+                  "reason",
+                  "playedAt",
+                  "revisionReason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calendar": {
+      "get": {
+        "summary": "GET calendar",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      }
+    },
+    "/statistics": {
+      "get": {
+        "summary": "GET statistics",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      }
+    },
+    "/head-to-head": {
+      "get": {
+        "summary": "GET head-to-head",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "second",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/imports": {
+      "get": {
+        "summary": "GET imports",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST imports",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "sheet": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "type": "string"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "fileHash": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "summary": "GET search",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "player",
+                "tournament",
+                "season",
+                "match",
+                "result"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "GET health",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        }
+      }
+    },
+    "/settings": {
+      "patch": {
+        "summary": "PATCH settings",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members": {
+      "patch": {
+        "summary": "PATCH members",
+        "responses": {
+          "200": {
+            "description": "Operación realizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de acceso, validación o persistencia"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/games/{id}/tiebreak": {
+      "post": {
+        "summary": "Agrega una partida a una serie empatada",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Partida adicional creada"
+          },
+          "409": {
+            "description": "Serie fuera de estado o sin empate confirmado"
+          }
+        }
+      }
+    },
+    "/tournaments/{id}/statistics": {
+      "get": {
+        "summary": "Estadísticas del torneo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Progreso, distribución de resultados y rating promedio"
+          }
+        }
+      }
+    }
+  }
+}

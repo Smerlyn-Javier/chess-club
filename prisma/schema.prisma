@@ -1,0 +1,337 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["competitions", "core", "games", "players", "system"]
+}
+
+model Club {
+  id                    String          @id @default(uuid()) @db.Uuid
+  slug                  String          @unique
+  name                  String
+  timezone              String          @default("America/Santo_Domingo")
+  kFactor               Int             @default(32) @map("k_factor")
+  initialRating         Int             @default(1000) @map("initial_rating")
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  seasons               Season[]
+  tournament_entries    Entry[]
+  tournament_rounds     Round[]
+  tournaments           Tournament[]
+  club_members          ClubMember[]
+  game_result_revisions Revision[]
+  games                 Game[]
+  matches               Match[]
+  player_ratings        Rating[]
+  players               Player[]
+  rating_history        RatingHistory[]
+  audit_logs            Audit[]
+  import_jobs           ImportJob[]
+
+  @@map("clubs")
+  @@schema("core")
+}
+
+model ClubMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @map("club_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roles     String[]
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  clubs     Club     @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([clubId, id])
+  @@unique([clubId, userId])
+  @@map("club_members")
+  @@schema("core")
+}
+
+model Player {
+  id                                                         String          @id @default(uuid()) @db.Uuid
+  clubId                                                     String          @map("club_id") @db.Uuid
+  firstName                                                  String          @map("first_name")
+  lastName                                                   String          @map("last_name")
+  name                                                       String
+  slug                                                       String
+  bio                                                        String          @default("")
+  photoUrl                                                   String?         @map("photo_url")
+  userId                                                     String?         @map("user_id") @db.Uuid
+  active                                                     Boolean         @default(true)
+  initialRating                                              Int             @default(1000) @map("initial_rating")
+  joinedAt                                                   DateTime        @default(now()) @map("joined_at") @db.Timestamptz(3)
+  createdAt                                                  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                                                  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tournament_entries                                         Entry[]
+  tournament_rounds                                          Round[]
+  tournaments                                                Tournament[]
+  games_games_club_id_arbiter_idToplayers                    Game[]          @relation("games_club_id_arbiter_idToplayers")
+  games_games_club_id_black_idToplayers                      Game[]          @relation("games_club_id_black_idToplayers")
+  games_games_club_id_white_idToplayers                      Game[]          @relation("games_club_id_white_idToplayers")
+  matches_matches_club_id_player_aToplayers                  Match[]         @relation("matches_club_id_player_aToplayers")
+  matches_matches_club_id_player_bToplayers                  Match[]         @relation("matches_club_id_player_bToplayers")
+  matches_matches_club_id_winner_idToplayers                 Match[]         @relation("matches_club_id_winner_idToplayers")
+  player_ratings                                             Rating[]
+  clubs                                                      Club            @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  rating_history_rating_history_club_id_opponent_idToplayers RatingHistory[] @relation("rating_history_club_id_opponent_idToplayers")
+  rating_history_rating_history_club_id_player_idToplayers   RatingHistory[] @relation("rating_history_club_id_player_idToplayers")
+
+  @@unique([clubId, id])
+  @@unique([clubId, slug])
+  @@unique([clubId, userId])
+  @@map("players")
+  @@schema("players")
+}
+
+model Season {
+  id          String       @id @default(uuid()) @db.Uuid
+  clubId      String       @map("club_id") @db.Uuid
+  name        String
+  startsAt    DateTime     @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime     @map("ends_at") @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  clubs       Club         @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tournaments Tournament[]
+
+  @@unique([clubId, id])
+  @@unique([clubId, name])
+  @@map("seasons")
+  @@schema("competitions")
+}
+
+model Tournament {
+  id                 String    @id @default(uuid()) @db.Uuid
+  clubId             String    @map("club_id") @db.Uuid
+  name               String
+  slug               String
+  description        String    @default("")
+  seasonId           String?   @map("season_id") @db.Uuid
+  format             String
+  status             String    @default("DRAFT")
+  public             Boolean   @default(false)
+  legs               Int       @default(1)
+  modality           String    @default("RAPID")
+  rated              Boolean   @default(true)
+  rules              Json      @default("{}")
+  startsAt           DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt             DateTime? @map("ends_at") @db.Timestamptz(3)
+  championId         String?   @map("champion_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tournament_entries Entry[]
+  tournament_rounds  Round[]
+  players            Player?   @relation(fields: [clubId, championId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  clubs              Club      @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  seasons            Season?   @relation(fields: [clubId, seasonId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  games              Game[]
+  matches            Match[]
+
+  @@unique([clubId, id])
+  @@unique([clubId, slug])
+  @@map("tournaments")
+  @@schema("competitions")
+}
+
+model Entry {
+  id                                                                 String     @id @default(uuid()) @db.Uuid
+  clubId                                                             String     @map("club_id") @db.Uuid
+  tournamentId                                                       String     @map("tournament_id") @db.Uuid
+  playerId                                                           String     @map("player_id") @db.Uuid
+  seed                                                               Int
+  createdAt                                                          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                                                          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  clubs                                                              Club       @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  players                                                            Player     @relation(fields: [clubId, playerId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  tournaments                                                        Tournament @relation(fields: [clubId, tournamentId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  matches_matches_club_id_tournament_id_player_aTotournament_entries Match[]    @relation("matches_club_id_tournament_id_player_aTotournament_entries")
+  matches_matches_club_id_tournament_id_player_bTotournament_entries Match[]    @relation("matches_club_id_tournament_id_player_bTotournament_entries")
+
+  @@unique([clubId, id])
+  @@unique([clubId, tournamentId, playerId])
+  @@unique([clubId, tournamentId, seed])
+  @@map("tournament_entries")
+  @@schema("competitions")
+}
+
+model Round {
+  id           String     @id @default(uuid()) @db.Uuid
+  clubId       String     @map("club_id") @db.Uuid
+  tournamentId String     @map("tournament_id") @db.Uuid
+  number       Int
+  stage        String
+  byeId        String?    @map("bye_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  players      Player?    @relation(fields: [clubId, byeId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  clubs        Club       @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tournaments  Tournament @relation(fields: [clubId, tournamentId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  matches      Match[]
+
+  @@unique([clubId, id])
+  @@unique([clubId, tournamentId, stage, number])
+  @@map("tournament_rounds")
+  @@schema("competitions")
+}
+
+model Match {
+  id                                                                            String     @id @default(uuid()) @db.Uuid
+  clubId                                                                        String     @map("club_id") @db.Uuid
+  tournamentId                                                                  String     @map("tournament_id") @db.Uuid
+  roundId                                                                       String     @map("round_id") @db.Uuid
+  board                                                                         Int
+  playerA                                                                       String     @map("player_a") @db.Uuid
+  playerB                                                                       String     @map("player_b") @db.Uuid
+  winnerId                                                                      String?    @map("winner_id") @db.Uuid
+  createdAt                                                                     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                                                                     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  games                                                                         Game[]
+  clubs                                                                         Club       @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  players_matches_club_id_player_aToplayers                                     Player     @relation("matches_club_id_player_aToplayers", fields: [clubId, playerA], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  players_matches_club_id_player_bToplayers                                     Player     @relation("matches_club_id_player_bToplayers", fields: [clubId, playerB], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  tournament_rounds                                                             Round      @relation(fields: [clubId, roundId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  tournaments                                                                   Tournament @relation(fields: [clubId, tournamentId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  tournament_entries_matches_club_id_tournament_id_player_aTotournament_entries Entry      @relation("matches_club_id_tournament_id_player_aTotournament_entries", fields: [clubId, tournamentId, playerA], references: [clubId, tournamentId, playerId], onDelete: NoAction, onUpdate: NoAction)
+  tournament_entries_matches_club_id_tournament_id_player_bTotournament_entries Entry      @relation("matches_club_id_tournament_id_player_bTotournament_entries", fields: [clubId, tournamentId, playerB], references: [clubId, tournamentId, playerId], onDelete: NoAction, onUpdate: NoAction)
+  players_matches_club_id_winner_idToplayers                                    Player?    @relation("matches_club_id_winner_idToplayers", fields: [clubId, winnerId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([clubId, id])
+  @@unique([clubId, roundId, board])
+  @@map("matches")
+  @@schema("games")
+}
+
+model Game {
+  id                                        String          @id @default(uuid()) @db.Uuid
+  clubId                                    String          @map("club_id") @db.Uuid
+  tournamentId                              String          @map("tournament_id") @db.Uuid
+  matchId                                   String          @map("match_id") @db.Uuid
+  number                                    Int
+  whiteId                                   String          @map("white_id") @db.Uuid
+  blackId                                   String          @map("black_id") @db.Uuid
+  arbiterId                                 String?         @map("arbiter_id") @db.Uuid
+  status                                    String          @default("SCHEDULED")
+  result                                    String?
+  reason                                    String?
+  pgn                                       String?
+  fen                                       String?
+  playedAt                                  DateTime?       @map("played_at") @db.Timestamptz(3)
+  scheduledAt                               DateTime?       @map("scheduled_at") @db.Timestamptz(3)
+  kFactor                                   Int             @map("k_factor")
+  rated                                     Boolean
+  createdAt                                 DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                                 DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  game_result_revisions                     Revision[]
+  players_games_club_id_arbiter_idToplayers Player?         @relation("games_club_id_arbiter_idToplayers", fields: [clubId, arbiterId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  players_games_club_id_black_idToplayers   Player          @relation("games_club_id_black_idToplayers", fields: [clubId, blackId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  clubs                                     Club            @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  matches                                   Match           @relation(fields: [clubId, matchId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  tournaments                               Tournament      @relation(fields: [clubId, tournamentId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  players_games_club_id_white_idToplayers   Player          @relation("games_club_id_white_idToplayers", fields: [clubId, whiteId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  rating_history                            RatingHistory[]
+
+  @@unique([clubId, id])
+  @@unique([clubId, matchId, number])
+  @@index([clubId, tournamentId, status], map: "games_club_tournament_status_idx")
+  @@map("games")
+  @@schema("games")
+}
+
+model Rating {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @map("club_id") @db.Uuid
+  playerId  String   @map("player_id") @db.Uuid
+  pool      String
+  rating    Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  clubs     Club     @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  players   Player   @relation(fields: [clubId, playerId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([clubId, id])
+  @@unique([clubId, playerId, pool])
+  @@map("player_ratings")
+  @@schema("players")
+}
+
+model RatingHistory {
+  id                                                  String   @id @default(uuid()) @db.Uuid
+  clubId                                              String   @map("club_id") @db.Uuid
+  playerId                                            String   @map("player_id") @db.Uuid
+  opponentId                                          String   @map("opponent_id") @db.Uuid
+  gameId                                              String   @map("game_id") @db.Uuid
+  pool                                                String
+  before                                              Int
+  opponentRating                                      Int      @map("opponent_rating")
+  after                                               Int
+  expected                                            Float
+  score                                               Float
+  kFactor                                             Int      @map("k_factor")
+  version                                             String
+  playedAt                                            DateTime @map("played_at") @db.Timestamptz(3)
+  createdAt                                           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                                           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  clubs                                               Club     @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  games                                               Game     @relation(fields: [clubId, gameId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  players_rating_history_club_id_opponent_idToplayers Player   @relation("rating_history_club_id_opponent_idToplayers", fields: [clubId, opponentId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+  players_rating_history_club_id_player_idToplayers   Player   @relation("rating_history_club_id_player_idToplayers", fields: [clubId, playerId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([clubId, id])
+  @@unique([clubId, gameId, playerId, pool])
+  @@map("rating_history")
+  @@schema("players")
+}
+
+model Audit {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @map("club_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  action    String
+  entityId  String   @map("entity_id") @db.Uuid
+  details   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  clubs     Club     @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([clubId, id])
+  @@map("audit_logs")
+  @@schema("system")
+}
+
+model Revision {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @map("club_id") @db.Uuid
+  gameId    String   @map("game_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  previous  Json
+  reason    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  clubs     Club     @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  games     Game     @relation(fields: [clubId, gameId], references: [clubId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([clubId, id])
+  @@map("game_result_revisions")
+  @@schema("games")
+}
+
+model ImportJob {
+  id        String   @id @default(uuid()) @db.Uuid
+  clubId    String   @map("club_id") @db.Uuid
+  fileHash  String   @map("file_hash")
+  report    Json
+  status    String
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  clubs     Club     @relation(fields: [clubId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([clubId, id])
+  @@unique([clubId, fileHash])
+  @@map("import_jobs")
+  @@schema("system")
+}

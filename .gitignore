@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env*
+!.env.example
+*.tsbuildinfo
+playwright-report/
+test-results/
+data/imports/*.xlsx
+.pnpm-store/
+src/generated/
+
+.DS_Store
+next-env.d.ts
