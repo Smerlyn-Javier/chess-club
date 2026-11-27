@@ -1,4 +1,13 @@
 "use client";
+import {
+  Table as UITab,
+  TableHeader,
+  TableBody,
+  TableRow as UIRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -47,12 +56,12 @@ export function Table({
   });
   return (
     <div className="scroll">
-      <table>
-        <thead>
+      <UITab>
+        <TableHeader>
           {table.getHeaderGroups().map((group) => (
-            <tr key={group.id}>
+            <UIRow key={group.id}>
               {group.headers.map((h) => (
-                <th
+                <TableHead
                   key={h.id}
                   aria-sort={
                     h.column.getIsSorted() === "asc"
@@ -62,26 +71,30 @@ export function Table({
                         : "none"
                   }
                 >
-                  <button onClick={h.column.getToggleSortingHandler()}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={h.column.getToggleSortingHandler()}
+                  >
                     {String(h.column.columnDef.header)} ↕
-                  </button>
-                </th>
+                  </Button>
+                </TableHead>
               ))}
-            </tr>
+            </UIRow>
           ))}
-        </thead>
-        <tbody>
+        </TableHeader>
+        <TableBody>
           {table.getRowModel().rows.map((r) => (
-            <tr key={r.id}>
+            <UIRow key={r.id}>
               {r.getVisibleCells().map((c) => (
-                <td key={c.id}>
+                <TableCell key={c.id}>
                   {flexRender(c.column.columnDef.cell, c.getContext())}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </UIRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </UITab>
       {!rows.length && (
         <p className="empty">Aún no hay registros para esta selección.</p>
       )}

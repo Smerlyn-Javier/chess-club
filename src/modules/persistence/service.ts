@@ -171,13 +171,13 @@ export async function readResource(
         }),
         games.length,
         games
-          .filter((g) => g.status === "COMPLETED" && g.result && g.playedAt)
+          .filter((g) => g.status === "COMPLETED" && g.result)
           .map((g) => ({
             id: g.id,
             whiteId: g.whiteId,
             blackId: g.blackId,
             result: g.result as Result,
-            playedAt: g.playedAt!,
+            playedAt: g.playedAt,
             confirmed: true,
             administrative: ["FORFEIT", "ARBITER_DECISION"].includes(
               g.reason ?? "",
@@ -274,12 +274,18 @@ export async function readResource(
   if (kind === "matches") {
     const ms = await db.match.findMany({
       where: { ...gf, ...(key ? { id: id.parse(key) } : {}) },
-      orderBy: [{ createdAt: "asc" }, { board: "asc" }],
+      include: {
+        tournament_rounds: { select: { stage: true } },
+        _count: { select: { games: true } },
+      },
+      orderBy: [{ createdAt: "desc" }, { board: "asc" }, { id: "asc" }],
       skip,
       take,
     });
     const enriched = ms.map((m) => ({
       ...m,
+      stage: m.tournament_rounds.stage,
+      tournamentStatus: ts.find((t) => t.id === m.tournamentId)?.status,
       whiteName: name(m.playerA),
       blackName: name(m.playerB),
       tournamentName: ts.find((t) => t.id === m.tournamentId)?.name,
@@ -288,19 +294,40 @@ export async function readResource(
     return enriched;
   }
   if (kind === "games" || kind === "calendar") {
-    const pid = query.get("playerId"),
-      status = query.get("status");
+    const pid = query.get("playerId");
+    const status = query.get("status");
+    const upcoming = query.get("upcoming") === "1";
+    const matchId = query.get("matchId");
+    const visibleUpcoming = ts
+      .filter((t) => ["SCHEDULED", "IN_PROGRESS"].includes(t.status))
+      .map((t) => t.id);
     const games = await db.game.findMany({
       where: {
         ...gf,
-        ...(query.get("matchId")
-          ? { matchId: id.parse(query.get("matchId")) }
-          : {}),
+        ...(upcoming
+          ? {
+              tournamentId: {
+                in: gf.tournamentId.in.filter((id) =>
+                  visibleUpcoming.includes(id),
+                ),
+              },
+              scheduledAt: { gte: new Date() },
+              status: { in: ["SCHEDULED", "IN_PROGRESS"] },
+            }
+          : status
+            ? { status }
+            : {}),
+        ...(matchId ? { matchId: id.parse(matchId) } : {}),
         ...(key ? { id: id.parse(key) } : {}),
         ...(pid ? { OR: [{ whiteId: id.parse(pid) }, { blackId: pid }] } : {}),
-        ...(status ? { status } : {}),
+        ...(!upcoming && !admin && !status && !key
+          ? { status: { not: "CANCELLED" } }
+          : {}),
       },
-      orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      orderBy:
+        status === "COMPLETED"
+          ? [{ playedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }]
+          : [{ scheduledAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       skip,
       take,
     });
@@ -322,7 +349,7 @@ export async function readResource(
   const stats = games.map((g) => ({
     ...g,
     result: g.result as Result,
-    playedAt: g.playedAt!,
+    playedAt: g.playedAt,
     confirmed: true,
     administrative: ["FORFEIT", "ARBITER_DECISION"].includes(g.reason ?? ""),
     termination: g.reason!,

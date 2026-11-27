@@ -18,7 +18,8 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
-    "import:excel": "tsx scripts/import-excel.ts"
+    "import:excel": "tsx scripts/import-excel.ts",
+    "import:historical": "tsx scripts/import-historical-league.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.2.9",
@@ -31,11 +32,13 @@
     "chess.js": "^1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "date-fns": "^4.4.0",
     "exceljs": "4.4.0",
     "lucide-react": "0.577.0",
     "next": "16.4.5",
     "radix-ui": "1.8.1",
     "react": "19.2.7",
+    "react-day-picker": "^10.0.2",
     "react-dom": "19.2.7",
     "react-hook-form": "7.91.0",
     "recharts": "3.10.1",

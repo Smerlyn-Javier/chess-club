@@ -1,7 +1,7 @@
 import { Prisma } from "../../generated/prisma/client";
 import { z } from "zod";
-import { validateAppointment } from "../scheduling/schedules";
-import { validateNotation } from "../games/notation";
+import { assertScheduleAvailable } from "./scheduling";
+import { resultFields, verifyGameResult } from "./result-form";
 import { db } from "../../lib/prisma";
 import { authorize, currentClub, reject } from "./access";
 import {
@@ -14,12 +14,7 @@ import {
   rules,
 } from "./inputs";
 import { pairings, playoffs, rebuild, table } from "./competition";
-import {
-  validateResult,
-  validateTransition,
-  seriesWinner,
-  type Result,
-} from "../competition";
+import { validateTransition, seriesWinner, type Result } from "../competition";
 
 async function entries(
   tx: Prisma.TransactionClient,
@@ -62,7 +57,7 @@ export async function writeResource(
       const roles =
         kind === "games"
           ? ["ARBITER", "TOURNAMENT_MANAGER"]
-          : ["tournaments", "seasons"].includes(kind)
+          : ["tournaments", "seasons", "matches"].includes(kind)
             ? ["TOURNAMENT_MANAGER"]
             : [];
       const member = await authorize(tx, clubId, userId, roles);
@@ -143,7 +138,7 @@ export async function writeResource(
                   where: {
                     clubId,
                     tournamentId: key,
-                    status: { not: "COMPLETED" },
+                    status: { notIn: ["COMPLETED", "CANCELLED"] },
                   },
                 }))
               )
@@ -176,6 +171,85 @@ export async function writeResource(
           if (method === "POST" && action === "playoffs")
             return (await playoffs(tx, club, t)) ?? { generated: true };
         }
+        if (
+          kind === "matches" &&
+          key &&
+          action === "games" &&
+          method === "POST"
+        ) {
+          const match =
+            (await tx.match.findUnique({
+              where: { clubId_id: { clubId, id: id.parse(key) } },
+              include: { tournaments: true, tournament_rounds: true },
+            })) ?? reject(404, "Enfrentamiento desconocido");
+          if (
+            !["SCHEDULED", "IN_PROGRESS"].includes(match.tournaments.status) ||
+            match.winnerId
+          )
+            reject(409, "El enfrentamiento está cerrado");
+          if (match.tournament_rounds.stage === "LEAGUE")
+            reject(409, "Edita la partida existente de este enfrentamiento");
+          if (
+            await tx.game.count({
+              where: {
+                clubId,
+                matchId: match.id,
+                status: { notIn: ["COMPLETED", "CANCELLED"] },
+              },
+            })
+          )
+            reject(
+              409,
+              "Registra el resultado de la partida pendiente antes de añadir otra",
+            );
+          const data = z
+            .union([
+              z.object({ whiteId: id, scheduledAt: z.coerce.date() }).strict(),
+              resultFields.extend({ whiteId: id }).strict(),
+            ])
+            .parse(input);
+          const { whiteId } = data;
+          if (whiteId !== match.playerA && whiteId !== match.playerB)
+            reject(422, "Las blancas deben pertenecer al enfrentamiento");
+          const blackId =
+            whiteId === match.playerA ? match.playerB : match.playerA;
+          const completed = "result" in data;
+          if (completed) {
+            if (!data.playedAt) reject(422, "Indica la fecha de juego");
+            verifyGameResult(data);
+          } else
+            await assertScheduleAvailable(
+              tx,
+              { clubId, tournamentId: match.tournamentId, whiteId, blackId },
+              data.scheduledAt,
+            );
+          const last = await tx.game.findFirst({
+            where: { clubId, matchId: match.id },
+            orderBy: { number: "desc" },
+            select: { number: true },
+          });
+          if (completed && match.tournaments.status === "SCHEDULED")
+            await tx.tournament.update({
+              where: { id: match.tournamentId },
+              data: { status: "IN_PROGRESS" },
+            });
+          const game = await tx.game.create({
+            data: {
+              ...data,
+              clubId,
+              tournamentId: match.tournamentId,
+              matchId: match.id,
+              number: (last?.number ?? 0) + 1,
+              whiteId,
+              blackId,
+              status: completed ? "COMPLETED" : "SCHEDULED",
+              rated: match.tournaments.rated,
+              kFactor: club.kFactor,
+            },
+          });
+          if (completed) await rebuild(tx, club);
+          return game;
+        }
         if (kind === "games" && key) {
           const g =
             (await tx.game.findUnique({
@@ -198,7 +272,10 @@ export async function writeResource(
           if (
             tournament.status === "CANCELLED" ||
             (tournament.status === "COMPLETED" &&
-              !["revisions", "confirm"].includes(action))
+              !(
+                method === "DELETE" ||
+                ["revisions", "confirm", "results"].includes(action)
+              ))
           )
             reject(409, "Torneo cerrado");
           if (method === "PATCH" && !action) {
@@ -250,55 +327,7 @@ export async function writeResource(
               arbiterId =
                 data.arbiterId === undefined ? g.arbiterId : data.arbiterId;
             if (at && (data.scheduledAt || data.arbiterId !== undefined)) {
-              const participants = [g.whiteId, g.blackId];
-              const people = arbiterId
-                ? [...participants, arbiterId]
-                : participants;
-              const durations = new Map(
-                (
-                  await tx.tournament.findMany({
-                    where: { clubId },
-                    select: { id: true, rules: true },
-                  })
-                ).map((t) => [t.id, rules.parse(t.rules).timeMinutes * 120000]),
-              );
-              const end = new Date(
-                +at + (durations.get(tournament.id) ?? 1200000),
-              );
-              const earliest = new Date(+at - 720 * 120000);
-              const booked = await tx.game.findMany({
-                where: {
-                  clubId,
-                  id: { not: g.id },
-                  scheduledAt: { gte: earliest, lt: end },
-                  status: { notIn: ["CANCELLED", "POSTPONED"] },
-                  OR: [
-                    { whiteId: { in: people } },
-                    { blackId: { in: people } },
-                    { arbiterId: { in: people } },
-                  ],
-                },
-              });
-              try {
-                validateAppointment(
-                  { id: g.id, start: at, end, participants, arbiterId },
-                  booked.map((other) => ({
-                    id: other.id,
-                    start: other.scheduledAt!,
-                    end: new Date(
-                      +other.scheduledAt! +
-                        (durations.get(other.tournamentId) ?? 1200000),
-                    ),
-                    participants: [other.whiteId, other.blackId],
-                    arbiterId: other.arbiterId,
-                  })),
-                );
-              } catch {
-                reject(
-                  409,
-                  "El horario se solapa con otra partida del jugador o árbitro.",
-                );
-              }
+              await assertScheduleAvailable(tx, { ...g, arbiterId }, at);
               details = {
                 previous: g.scheduledAt?.toISOString() ?? null,
                 scheduledAt: at.toISOString(),
@@ -308,66 +337,106 @@ export async function writeResource(
             return tx.game.update({ where: { id: g.id }, data });
           }
           if (
-            method === "POST" &&
-            (action === "results" || action === "revisions")
+            (method === "POST" && ["results", "revisions"].includes(action)) ||
+            (method === "DELETE" && (!action || action === "results"))
           ) {
-            const p = z
-              .object({
-                result: z.enum(["1-0", "0-1", "1/2-1/2"]),
-                reason: z.string(),
-                playedAt: z.coerce.date(),
-                pgn: z.string().max(100000).optional(),
-                fen: z.string().max(120).optional(),
-                revisionReason: z.string().min(5).max(500).optional(),
-              })
-              .strict()
-              .parse(input);
-            validateResult(p.result, p.reason);
-            validateNotation(p.pgn, p.fen, p.result);
-            const { revisionReason, ...data } = p;
-            if (action === "revisions") {
-              if (
-                !member.roles.some((r) =>
-                  ["SUPER_ADMIN", "CLUB_ADMIN"].includes(r),
-                )
-              )
-                reject(403, "Revisión reservada al administrador");
-              if (g.status !== "COMPLETED" || !revisionReason)
-                reject(409, "Revisión no válida");
-              if (
-                await tx.round.count({
-                  where: {
-                    clubId,
-                    tournamentId: g.tournamentId,
-                    stage: "PLAYOFF",
-                  },
-                })
-              )
-                reject(
-                  409,
-                  "Revise el cuadro eliminatorio antes de corregir un resultado",
-                );
+            const removing = method === "DELETE";
+            const removingResult = removing && action === "results";
+            const confirmed = g.status === "COMPLETED";
+            const revising = action === "revisions";
+            const canManage = member.roles.some((role) =>
+              ["SUPER_ADMIN", "CLUB_ADMIN", "TOURNAMENT_MANAGER"].includes(
+                role,
+              ),
+            );
+            const isAdmin = member.roles.some((role) =>
+              ["SUPER_ADMIN", "CLUB_ADMIN"].includes(role),
+            );
+            if ((removing || revising) && !canManage)
+              reject(403, "Se requiere gestión del torneo");
+            if (confirmed && !isAdmin)
+              reject(
+                403,
+                "Los resultados confirmados requieren un administrador del club",
+              );
+            if (revising && !confirmed)
+              reject(409, "La partida no tiene un resultado confirmado");
+            if (confirmed && !removing && !revising)
+              reject(409, "Utiliza la edición de resultados confirmados");
+            if (removingResult && !g.result)
+              reject(409, "La partida no tiene un resultado");
+            if (g.status === "CANCELLED") return g;
+            const note = z.string().trim().min(5).max(500);
+            const revisionReason = removing
+              ? z.object({ revisionReason: note }).strict().parse(input)
+                  .revisionReason
+              : undefined;
+            const submitted = removing
+              ? undefined
+              : resultFields
+                  .extend({
+                    revisionReason: note.optional(),
+                    confirm: z.boolean().optional(),
+                  })
+                  .strict()
+                  .parse(input);
+            if (submitted) {
+              verifyGameResult(submitted);
+              if (!submitted.playedAt && (!confirmed || g.playedAt || g.rated))
+                reject(422, "Indica la fecha de juego");
+              if (revising && !submitted.revisionReason)
+                reject(422, "Indica el motivo de la edición");
+            }
+
+            const outcomeChanged =
+              confirmed && (removing || submitted?.result !== g.result);
+            const round = await tx.match.findUniqueOrThrow({
+              where: { id: g.matchId },
+              select: {
+                tournament_rounds: true,
+                winnerId: true,
+                playerA: true,
+                playerB: true,
+              },
+            });
+            const stage = round.tournament_rounds.stage;
+            const successor =
+              outcomeChanged && stage !== "THIRD_PLACE"
+                ? await tx.round.findFirst({
+                    where: {
+                      clubId,
+                      tournamentId: tournament.id,
+                      stage: "PLAYOFF",
+                      ...(stage === "LEAGUE"
+                        ? {}
+                        : { number: { gt: round.tournament_rounds.number } }),
+                    },
+                    select: { id: true },
+                  })
+                : null;
+            const qualified = async () =>
+              JSON.stringify(
+                (await table(tx, tournament))
+                  .slice(0, rules.parse(tournament.rules).qualifiers)
+                  .map((row) => [row.playerId, row.position, row.tied]),
+              );
+            const previousQualifiers =
+              successor && stage === "LEAGUE" ? await qualified() : null;
+            if (removing || revising || g.result) {
               await tx.revision.create({
                 data: {
                   clubId,
                   userId,
                   gameId: g.id,
-                  reason: revisionReason,
+                  reason:
+                    revisionReason ??
+                    submitted?.revisionReason ??
+                    "Actualización antes de confirmar",
                   previous: JSON.parse(JSON.stringify(g)),
                 },
               });
-              const updated = await tx.game.update({
-                where: { id: g.id },
-                data,
-              });
-              await rebuild(tx, club);
-              await tx.tournament.updateMany({
-                where: { clubId, id: g.tournamentId, status: "COMPLETED" },
-                data: { status: "IN_PROGRESS", championId: null },
-              });
-              return updated;
             }
-            if (tournament.status === "SCHEDULED") {
+            if (!removing && !revising && tournament.status === "SCHEDULED") {
               validateTransition(
                 "tournament",
                 tournament.status,
@@ -377,19 +446,110 @@ export async function writeResource(
                 where: { id: tournament.id },
                 data: { status: "IN_PROGRESS" },
               });
-            } else if (tournament.status !== "IN_PROGRESS")
+            } else if (
+              !removing &&
+              !revising &&
+              tournament.status !== "IN_PROGRESS"
+            ) {
               reject(409, "Torneo pendiente de inicio");
-            if (g.status === "SCHEDULED")
-              validateTransition("game", g.status, "IN_PROGRESS");
-            validateTransition(
-              "game",
-              g.status === "SCHEDULED" ? "IN_PROGRESS" : g.status,
-              "RESULT_SUBMITTED",
-            );
-            return tx.game.update({
+            }
+            if (submitted && !revising && g.status !== "RESULT_SUBMITTED") {
+              if (g.status === "SCHEDULED")
+                validateTransition("game", g.status, "IN_PROGRESS");
+              validateTransition(
+                "game",
+                g.status === "SCHEDULED" ? "IN_PROGRESS" : g.status,
+                "RESULT_SUBMITTED",
+              );
+            }
+            if (submitted?.confirm && !canManage)
+              reject(403, "La confirmación requiere gestión del torneo");
+            const update = submitted
+              ? {
+                  result: submitted.result,
+                  reason: submitted.reason,
+                  playedAt: submitted.playedAt,
+                  pgn: submitted.pgn,
+                  fen: submitted.fen,
+                  status:
+                    revising || submitted.confirm
+                      ? "COMPLETED"
+                      : "RESULT_SUBMITTED",
+                }
+              : {
+                  result: null,
+                  reason: null,
+                  playedAt: null,
+                  pgn: null,
+                  fen: null,
+                  status: removingResult ? "SCHEDULED" : "CANCELLED",
+                };
+            const updated = await tx.game.update({
               where: { id: g.id },
-              data: { ...data, status: "RESULT_SUBMITTED" },
+              data: update,
             });
+            if (confirmed || updated.status === "COMPLETED")
+              await rebuild(tx, club);
+            if (
+              previousQualifiers !== null &&
+              previousQualifiers !== (await qualified())
+            )
+              reject(
+                409,
+                "La corrección cambia la clasificación que originó el cuadro. Revisa las eliminatorias antes de modificar el marcador.",
+              );
+            if (successor && stage !== "LEAGUE") {
+              const series = await tx.game.findMany({
+                where: {
+                  clubId,
+                  matchId: g.matchId,
+                  status: { not: "CANCELLED" },
+                },
+              });
+              const winner = seriesWinner(
+                [round.playerA, round.playerB],
+                series.map((game) => ({
+                  ...game,
+                  result: game.result as Result,
+                  confirmed: game.status === "COMPLETED",
+                })),
+                rules.parse(tournament.rules).seriesGames,
+              );
+              if (!winner || winner !== round.winnerId)
+                reject(
+                  409,
+                  "La corrección cambiaría al ganador de una serie ya utilizada en el cuadro.",
+                );
+            }
+            if (outcomeChanged && !successor) {
+              await tx.match.update({
+                where: { id: g.matchId },
+                data: { winnerId: null },
+              });
+              if (tournament.status === "COMPLETED")
+                await tx.tournament.update({
+                  where: { id: tournament.id },
+                  data: { status: "IN_PROGRESS", championId: null },
+                });
+            }
+            if (updated.status === "COMPLETED" && stage === "LEAGUE") {
+              const winnerId =
+                updated.result === "1-0"
+                  ? updated.whiteId
+                  : updated.result === "0-1"
+                    ? updated.blackId
+                    : null;
+              await tx.match.update({
+                where: { id: g.matchId },
+                data: { winnerId },
+              });
+            } else if (removing && stage === "LEAGUE") {
+              await tx.match.update({
+                where: { id: g.matchId },
+                data: { winnerId: null },
+              });
+            }
+            return updated;
           }
           if (method === "POST" && action === "tiebreak") {
             if (
@@ -444,6 +604,22 @@ export async function writeResource(
               where: { id: g.id },
               data: { status: "COMPLETED" },
             });
+            const match = await tx.match.findUniqueOrThrow({
+              where: { id: g.matchId },
+              select: { tournament_rounds: { select: { stage: true } } },
+            });
+            if (match.tournament_rounds.stage === "LEAGUE")
+              await tx.match.update({
+                where: { id: g.matchId },
+                data: {
+                  winnerId:
+                    g.result === "1-0"
+                      ? g.whiteId
+                      : g.result === "0-1"
+                        ? g.blackId
+                        : null,
+                },
+              });
             await rebuild(tx, club);
             return result;
           }

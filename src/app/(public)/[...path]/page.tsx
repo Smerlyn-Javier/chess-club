@@ -1,3 +1,7 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import { FormSelect } from "@/components/ui/form-select";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Calendar } from "@/components/portal/calendar";
@@ -136,7 +140,11 @@ async function tournament(slug: string, tab: string) {
       <div className="panel stack">
         <Stats data={{ ...stats, games: stats.scheduled }} />
         <p>
-          Progreso <progress max={1} value={Number(stats.progress) || 0} />
+          Progreso{" "}
+          <Progress
+            aria-label="Progreso del torneo"
+            value={(Number(stats.progress) || 0) * 100}
+          />
         </p>
         <p>
           Participantes: {str(stats, "participants")} · Rating promedio:{" "}
@@ -244,28 +252,31 @@ async function content(
         <form className="filter">
           <label>
             Temporada
-            <select name="seasonId" defaultValue={q.seasonId ?? ""}>
-              <option value="">Ranking por rating</option>
-              {seasons.map((season) => (
-                <option key={str(season, "id")} value={str(season, "id")}>
-                  {str(season, "name")}
-                </option>
-              ))}
-            </select>
+            <FormSelect
+              name="seasonId"
+              label="Temporada"
+              defaultValue={q.seasonId ?? ""}
+              choices={[
+                { value: "", label: "Ranking por rating" },
+                ...seasons.map((season) => ({
+                  value: str(season, "id"),
+                  label: str(season, "name"),
+                })),
+              ]}
+            />
           </label>
           <label>
             Modalidad
-            <select name="pool" defaultValue={q.pool ?? "GENERAL"}>
-              {["GENERAL", "BULLET", "BLITZ", "RAPID", "CLASSICAL"].map(
-                (pool) => (
-                  <option key={pool} value={pool}>
-                    {formats[pool]}
-                  </option>
-                ),
+            <FormSelect
+              name="pool"
+              label="Modalidad"
+              defaultValue={q.pool ?? "GENERAL"}
+              choices={["GENERAL", "BULLET", "BLITZ", "RAPID", "CLASSICAL"].map(
+                (value) => ({ value, label: formats[value] }),
               )}
-            </select>
+            />
           </label>
-          <button className="btn">Aplicar</button>
+          <Button className="btn">Aplicar</Button>
         </form>
         {q.seasonId ? (
           <Standings rows={rows} />
@@ -289,17 +300,19 @@ async function content(
           {["a", "b"].map((k, i) => (
             <label key={k}>
               Jugador {i + 1}
-              <select required name={k} defaultValue={q[k] ?? ""}>
-                <option value="">Seleccionar jugador</option>
-                {players.map((p) => (
-                  <option value={str(p, "id")} key={str(p, "id")}>
-                    {str(p, "name")}
-                  </option>
-                ))}
-              </select>
+              <FormSelect
+                required
+                name={k}
+                label={"Jugador " + (i + 1)}
+                defaultValue={q[k] || undefined}
+                choices={players.map((p) => ({
+                  value: str(p, "id"),
+                  label: str(p, "name"),
+                }))}
+              />
             </label>
           ))}
-          <button className="btn">Comparar</button>
+          <Button className="btn">Comparar</Button>
         </form>
         {q.a === q.b && q.a && <p>Selecciona dos jugadores distintos.</p>}
         {comparison && (
@@ -352,13 +365,13 @@ async function content(
     body = (
       <section className="panel">
         <form className="filter">
-          <input
+          <Input
             aria-label="Buscar por nombre"
             name="q"
             defaultValue={q.q}
             placeholder="Buscar por nombre"
           />
-          <button className="btn">Buscar</button>
+          <Button className="btn">Buscar</Button>
         </form>
         {key === "players" ? (
           <PlayerList rows={rows} />

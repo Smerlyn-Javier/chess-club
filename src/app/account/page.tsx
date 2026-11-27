@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -18,7 +20,7 @@ export default async function Account({
       <form className="grid gap-4 my-6" action={updatePassword}>
         <label>
           Nueva contraseña
-          <input
+          <Input
             required
             minLength={12}
             type="password"
@@ -26,12 +28,12 @@ export default async function Account({
             autoComplete="new-password"
           />
         </label>
-        <button>Guardar contraseña</button>
+        <Button>Guardar contraseña</Button>
       </form>
       {q.error && <p role="alert">No se pudo actualizar la contraseña.</p>}
       {q.saved && <p>Contraseña actualizada.</p>}
       <form action={logout}>
-        <button>Cerrar sesión</button>
+        <Button>Cerrar sesión</Button>
       </form>
     </main>
   );

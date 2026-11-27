@@ -11,3 +11,5 @@ src/generated/
 
 .DS_Store
 next-env.d.ts
+
+data/imports/*.report.json

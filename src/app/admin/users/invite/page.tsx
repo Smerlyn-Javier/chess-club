@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { clubAdmin } from "@/lib/permissions/admin";
 import { createClient } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/supabase/env";
@@ -48,11 +50,11 @@ export default async function Invite({
       <form action={invite}>
         <label>
           Correo electrónico
-          <input required name="email" type="email" />
+          <Input required name="email" type="email" />
         </label>
-        <button disabled={!process.env.SUPABASE_SECRET_KEY}>
+        <Button disabled={!process.env.SUPABASE_SECRET_KEY}>
           Enviar invitación
-        </button>
+        </Button>
       </form>
       <p role="status">
         {!process.env.SUPABASE_SECRET_KEY

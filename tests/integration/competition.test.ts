@@ -242,5 +242,113 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ),
       ).toEqual([expect.objectContaining({ name: "Ágata Copa" })]);
     }, 60000);
+    it("muestra próximos encuentros y permite cargar, editar y retirar resultados manuales", async () => {
+      const players = await Promise.all(
+        ["Manual Uno", "Manual Dos"].map(
+          async (firstName) =>
+            (await post("players", { firstName, lastName: "Prueba" })) as {
+              id: string;
+            },
+        ),
+      );
+      const t = (await post("tournaments", {
+        name: "Prueba manual",
+        format: "SINGLE_ELIMINATION",
+        public: true,
+        playerIds: players.map((p) => p.id),
+      })) as { id: string; clubId: string };
+      await post("tournaments/" + t.id + "/pairings");
+      const base = { clubId: t.clubId, tournamentId: t.id };
+      const scheduled = await db.game.findFirstOrThrow({ where: base });
+      const upcoming = () =>
+        readResource(
+          ["calendar"],
+          new URLSearchParams({
+            upcoming: "1",
+            tournamentId: t.id,
+            limit: "1",
+          }),
+        );
+      expect(await upcoming()).toEqual([]);
+      const future = new Date(Date.now() + 86400000).toISOString();
+      await writeResource(
+        "PATCH",
+        ["games", scheduled.id],
+        { scheduledAt: future },
+        user,
+      );
+      expect(await upcoming()).toEqual([
+        expect.objectContaining({ id: scheduled.id }),
+      ]);
+      await expect(
+        post("matches/" + scheduled.matchId + "/games", {
+          whiteId: scheduled.whiteId,
+          result: "1-0",
+          reason: "CHECKMATE",
+          playedAt: "2026-11-27T15:00:00Z",
+        }),
+      ).rejects.toMatchObject({ status: 409 });
+      await writeResource(
+        "DELETE",
+        ["games", scheduled.id],
+        { revisionReason: "Partida duplicada" },
+        user,
+      );
+      expect(await upcoming()).toEqual([]);
+      const planned = (await post("matches/" + scheduled.matchId + "/games", {
+        whiteId: scheduled.whiteId,
+        scheduledAt: future,
+      })) as { id: string; status: string };
+      expect(planned.status).toBe("SCHEDULED");
+      expect(await upcoming()).toEqual([
+        expect.objectContaining({ id: planned.id }),
+      ]);
+      await writeResource(
+        "DELETE",
+        ["games", planned.id],
+        { revisionReason: "Cambio de programación" },
+        user,
+      );
+      expect(await upcoming()).toEqual([]);
+      const manual = (await post("matches/" + scheduled.matchId + "/games", {
+        whiteId: scheduled.whiteId,
+        result: "1-0",
+        reason: "CHECKMATE",
+        playedAt: "2026-11-27T15:00:00Z",
+      })) as { id: string; status: string };
+      expect(manual.status).toBe("COMPLETED");
+      await post("games/" + manual.id + "/revisions", {
+        result: "0-1",
+        reason: "RESIGNATION",
+        playedAt: "2026-11-27T15:00:00Z",
+        revisionReason: "Acta corregida por el árbitro",
+      });
+      expect(
+        await db.game.findUniqueOrThrow({ where: { id: manual.id } }),
+      ).toMatchObject({ result: "0-1" });
+      await writeResource(
+        "DELETE",
+        ["games", manual.id, "results"],
+        { revisionReason: "Resultado retirado por revisión" },
+        user,
+      );
+      expect(
+        await db.game.findUniqueOrThrow({ where: { id: manual.id } }),
+      ).toMatchObject({ result: null, status: "SCHEDULED" });
+      expect(await db.revision.count({ where: { gameId: manual.id } })).toBe(2);
+      await post("games/" + manual.id + "/results", {
+        result: "1-0",
+        reason: "CHECKMATE",
+        playedAt: "2026-11-27T15:00:00Z",
+        confirm: true,
+      });
+      expect(
+        await db.game.findUniqueOrThrow({ where: { id: manual.id } }),
+      ).toMatchObject({ result: "1-0", status: "COMPLETED" });
+      await post("tournaments/" + t.id + "/playoffs");
+      expect(
+        await db.tournament.findUniqueOrThrow({ where: { id: t.id } }),
+      ).toMatchObject({ championId: scheduled.whiteId, status: "COMPLETED" });
+    }, 60000);
   },
 );

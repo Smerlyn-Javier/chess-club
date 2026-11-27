@@ -10,7 +10,7 @@ La aplicación arranca con Next.js y Prisma 7 en un monolito modular. La base de
 | Resultados | Envío, confirmación, revisión registrada, validación PGN/FEN y actualización ELO. Las revisiones de torneos con un cuadro ya generado requieren tratamiento adicional. |
 | Playoffs | Series, seeding, desempate adicional por API, campeón y tercer lugar configurable. Los cuadros se avanzan desde administración. La resolución manual y la configuración de siembra alternativa tienen cobertura parcial en la interfaz. |
 | Portal | Inicio, jugadores, rankings, torneos, partidas, calendario e iCalendar, estadísticas, comparador y campeones. La cobertura de BI y reconocimientos es parcial. |
-| Historial Excel | Inspección de hojas, avance previo, validación, confirmación idempotente de jugadores y reporte. La migración de resultados, temporadas y datos de rating requiere el libro real y su reconciliación. |
+| Historial Excel | Importación del libro real mediante CLI, con validación e inserción idempotente de jugadores, liga, semifinales y series pendientes. La discrepancia de rating histórico está registrada para resolución. |
 | Integraciones | Autenticación SSR con Supabase. SQL de configuración para fotos públicas y señales Realtime. Invitaciones requieren una clave de servidor. |
 | Despliegue | Lockfile, automatización CI, health check y configuración Vercel. Producción requiere credenciales, aprovisionamiento y autorización. |
 
@@ -18,14 +18,14 @@ La aplicación arranca con Next.js y Prisma 7 en un monolito modular. La base de
 
 Portal público: /, /players, /players/[slug], /rankings, /tournaments, /tournaments/[slug] y pestañas /entries, /standings, /schedule, /results, /bracket, /statistics y /rules. También /matches, /matches/[id], /calendar, /statistics, /compare y /hall-of-fame.
 
-Administración: /admin, /admin/players, /admin/players/new, /admin/players/[id], /admin/seasons, /admin/tournaments, /admin/tournaments/new, /admin/tournaments/[id] con /entries, /rounds, /pairings, /standings y /playoffs, más /admin/matches, /admin/games, /admin/results, /admin/calendar, /admin/arbiters, /admin/ratings, /admin/achievements, /admin/imports, /admin/users, /admin/roles, /admin/settings y /admin/audit.
+Administración: /admin, /admin/players, /admin/players/new, /admin/players/[id], /admin/seasons, /admin/tournaments, /admin/tournaments/new, /admin/tournaments/[id] con /entries, /rounds, /pairings, /standings y /playoffs, más /admin/matches, /admin/matches/[id], /admin/games, /admin/results, /admin/calendar, /admin/arbiters, /admin/ratings, /admin/achievements, /admin/users, /admin/roles, /admin/settings y /admin/audit.
 
 El contrato REST v1 está en public/openapi.json. Las cuatro migraciones versionadas contienen entidades de club, miembros, jugadores, temporadas, torneos, rondas, inscripciones, encuentros, partidas, ratings, revisiones, auditoría, lotes de importación, catálogos, cuota y búsqueda.
 
 ## Bloqueos
 
 - Faltan DATABASE_URL y DIRECT_URL del Supabase suministrado, una cuenta administrativa vinculada y autorización para aplicar migraciones o desplegar. La clave pública sirve para las operaciones públicas de Supabase.
-- Falta Ajedrez Liga.xlsx. Los datos históricos permanecen pendientes.
+- El libro histórico se importó en PostgreSQL local y Supabase. Los registros del calendario que no coinciden con el historial y las diferencias de rating permanecen pendientes de conciliación.
 - Storage, Realtime, correo y permisos específicos del proyecto Supabase remoto requieren verificación en un entorno autorizado.
 - Quedan pendientes notificaciones, perfiles de cuenta más detallados, disponibilidad, reserva de mesas y ajustes completos de reglamento y cobertura ampliada de despliegue y accesibilidad.
 

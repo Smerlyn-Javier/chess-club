@@ -1,7 +1,17 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
+import { DateField } from "@/components/ui/date-field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { FormSelect } from "@/components/ui/form-select";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 export interface Choice {
   id: string;
@@ -9,7 +19,7 @@ export interface Choice {
 }
 type Value = string | number | boolean | string[];
 type Fields = Record<string, Value>;
-async function mutate(path: string, payload: unknown, method = "POST") {
+export async function mutate(path: string, payload: unknown, method = "POST") {
   const r = await fetch("/api/v1/" + path, {
     method,
     headers: { "content-type": "application/json" },
@@ -24,7 +34,7 @@ async function mutate(path: string, payload: unknown, method = "POST") {
     );
   return response.data;
 }
-function useMutation() {
+export function useMutation() {
   const router = useRouter();
   const [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
@@ -52,7 +62,7 @@ export function Editor({
   id?: string;
   defaults?: Fields;
 }) {
-  const { register, handleSubmit } = useForm<Fields>({
+  const { register, handleSubmit, control } = useForm<Fields>({
     defaultValues: defaults,
   });
   const op = useMutation();
@@ -81,24 +91,24 @@ export function Editor({
         <>
           <label>
             Nombre
-            <input required {...register("firstName")} />
+            <Input required {...register("firstName")} />
           </label>
           <label>
             Apellido
-            <input required {...register("lastName")} />
+            <Input required {...register("lastName")} />
           </label>
           <label>
             Nombre deportivo
-            <input {...register("name")} />
+            <Input {...register("name")} />
           </label>
           <label>
             Biografía
-            <textarea {...register("bio")} />
+            <Textarea {...register("bio")} />
           </label>
           {!id && (
             <label>
               Rating inicial
-              <input
+              <Input
                 type="number"
                 min="0"
                 max="4000"
@@ -110,7 +120,20 @@ export function Editor({
           {id && (
             <label>
               <span>
-                <input type="checkbox" {...register("active")} /> Jugador activo
+                <Controller
+                  control={control}
+                  name="active"
+                  render={({ field }) => (
+                    <Checkbox
+                      aria-label="Jugador activo"
+                      checked={field.value !== false}
+                      onCheckedChange={(value) =>
+                        field.onChange(value === true)
+                      }
+                    />
+                  )}
+                />{" "}
+                Jugador activo
               </span>
             </label>
           )}
@@ -119,15 +142,37 @@ export function Editor({
         <>
           <label>
             Nombre de la temporada
-            <input required {...register("name")} />
+            <Input required {...register("name")} />
           </label>
           <label>
             Desde
-            <input type="date" required {...register("startsAt")} />
+            <Controller
+              control={control}
+              name="startsAt"
+              render={({ field }) => (
+                <DateField
+                  label="Desde"
+                  required
+                  value={String(field.value ?? "")}
+                  onValueChange={field.onChange}
+                />
+              )}
+            />
           </label>
           <label>
             Hasta
-            <input type="date" required {...register("endsAt")} />
+            <Controller
+              control={control}
+              name="endsAt"
+              render={({ field }) => (
+                <DateField
+                  label="Hasta"
+                  required
+                  value={String(field.value ?? "")}
+                  onValueChange={field.onChange}
+                />
+              )}
+            />
           </label>
         </>
       )}
@@ -193,33 +238,40 @@ export function Wizard({
   ) => (
     <label>
       {label}
-      <input
-        type={type}
-        required={required}
-        value={String(v[k] ?? "")}
-        min={type === "number" ? min : undefined}
-        max={type === "number" ? max : undefined}
-        step={increment}
-        onChange={(e) =>
-          change(k, type === "number" ? Number(e.target.value) : e.target.value)
-        }
-      />
+      {type === "date" ? (
+        <DateField
+          label={label}
+          required={required}
+          value={String(v[k] ?? "")}
+          onValueChange={(date) => change(k, date)}
+        />
+      ) : (
+        <Input
+          type={type}
+          required={required}
+          value={String(v[k] ?? "")}
+          min={type === "number" ? min : undefined}
+          max={type === "number" ? max : undefined}
+          step={increment}
+          onChange={(e) =>
+            change(
+              k,
+              type === "number" ? Number(e.target.value) : e.target.value,
+            )
+          }
+        />
+      )}
     </label>
   );
   const select = (k: string, label: string, choices: string[][]) => (
     <label>
       {label}
-      <select
-        aria-label={label}
+      <FormSelect
+        label={label}
         value={String(v[k] ?? "")}
-        onChange={(e) => change(k, e.target.value)}
-      >
-        {choices.map(([val, name]) => (
-          <option key={val} value={val}>
-            {name}
-          </option>
-        ))}
-      </select>
+        onValueChange={(value) => change(k, value)}
+        choices={choices.map(([value, label]) => ({ value, label }))}
+      />
     </label>
   );
   const n = selected.length;
@@ -251,10 +303,10 @@ export function Wizard({
   const toggle = (k: string, label: string) => (
     <label>
       <span>
-        <input
-          type="checkbox"
+        <Checkbox
+          aria-label={label}
           checked={Boolean(v[k])}
-          onChange={(e) => change(k, e.target.checked)}
+          onCheckedChange={(checked) => change(k, checked === true)}
         />{" "}
         {label}
       </span>
@@ -366,13 +418,13 @@ export function Wizard({
           {players.length ? (
             players.map((p) => (
               <label className="row" key={p.id}>
-                <input
-                  type="checkbox"
+                <Checkbox
+                  aria-label={p.name}
                   checked={selected.includes(p.id)}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     change(
                       "playerIds",
-                      e.target.checked
+                      checked === true
                         ? [...selected, p.id]
                         : selected.filter((id) => id !== p.id),
                     )
@@ -415,36 +467,31 @@ export function Wizard({
                 <div key={index} className="row">
                   <label>
                     Criterio {index + 1}
-                    <select
+                    <FormSelect
+                      label={"Criterio " + (index + 1)}
                       value={reason}
-                      onChange={(e) =>
+                      onValueChange={(value) =>
                         change(
                           "tieBreaks",
                           (v.tieBreaks as string[]).map((r, i) =>
-                            i === index ? e.target.value : r,
+                            i === index ? value : r,
                           ),
                         )
                       }
-                    >
-                      {Object.entries({
+                      choices={Object.entries({
                         HEAD_TO_HEAD: "Enfrentamiento directo",
                         WINS: "Victorias",
                         SONNEBORN_BERGER: "Sonneborn-Berger",
                         RATING: "Rating",
                         MANUAL: "Resolución manual",
-                      }).map(([value, label]) => (
-                        <option
-                          key={value}
-                          value={value}
-                          disabled={
-                            (v.tieBreaks as string[]).includes(value) &&
-                            value !== reason
-                          }
-                        >
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                      }).map(([value, label]) => ({
+                        value,
+                        label,
+                        disabled:
+                          (v.tieBreaks as string[]).includes(value) &&
+                          value !== reason,
+                      }))}
+                    />
                   </label>
                   <Button
                     type="button"
@@ -582,12 +629,12 @@ export function TournamentActions({
         <h2>Inscripción</h2>
         {players.map((p) => (
           <label className="row" key={p.id}>
-            <input
-              type="checkbox"
+            <Checkbox
+              aria-label={p.name}
               checked={ids.includes(p.id)}
-              onChange={(e) =>
+              onCheckedChange={(checked) =>
                 setIds(
-                  e.target.checked
+                  checked === true
                     ? [...ids, p.id]
                     : ids.filter((x) => x !== p.id),
                 )
@@ -630,20 +677,26 @@ export function TournamentActions({
             {preview.length} rondas ·{" "}
             {preview.reduce((sum, r) => sum + r.games.length, 0)} partidas
           </p>
-          <details>
-            <summary>Ver rondas y colores</summary>
-            {preview.map((r) => (
-              <div key={r.round}>
-                <h3>Ronda {r.round}</h3>
-                {r.games.map((g) => (
-                  <p key={g.whiteId}>
-                    {names.get(g.whiteId)} — {names.get(g.blackId)}
-                  </p>
-                ))}
-                {r.bye && <small>Descansa {names.get(r.bye)}</small>}
-              </div>
-            ))}
-          </details>
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button type="button" variant="outline">
+                Ver rondas y colores
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              {preview.map((r) => (
+                <div key={r.round}>
+                  <h3>Ronda {r.round}</h3>
+                  {r.games.map((g) => (
+                    <p key={g.whiteId}>
+                      {names.get(g.whiteId)} — {names.get(g.blackId)}
+                    </p>
+                  ))}
+                  {r.bye && <small>Descansa {names.get(r.bye)}</small>}
+                </div>
+              ))}
+            </CollapsibleContent>
+          </Collapsible>
           <Button
             disabled={op.busy}
             onClick={() =>
@@ -659,91 +712,6 @@ export function TournamentActions({
       )}
       <p role="status">{op.status}</p>
     </section>
-  );
-}
-export function ResultForm({ id, status }: { id: string; status: string }) {
-  const op = useMutation();
-  const { register, handleSubmit } = useForm<{
-    result: string;
-    reason: string;
-    playedAt: string;
-    pgn: string;
-    fen: string;
-  }>();
-  if (["COMPLETED", "RESULT_CONFIRMED"].includes(status))
-    return <span>Confirmada</span>;
-  if (status === "RESULT_SUBMITTED")
-    return (
-      <div>
-        <Button
-          disabled={op.busy}
-          onClick={() => op.run(() => mutate("games/" + id + "/confirm", {}))}
-        >
-          Confirmar resultado
-        </Button>
-        <p role="status">{op.status}</p>
-      </div>
-    );
-  return (
-    <details>
-      <summary>Registrar resultado</summary>
-      <form
-        className="fields"
-        onSubmit={handleSubmit((v) =>
-          op.run(() =>
-            mutate("games/" + id + "/results", {
-              ...v,
-              playedAt: new Date(v.playedAt + "-04:00").toISOString(),
-            }),
-          ),
-        )}
-      >
-        <label>
-          Resultado
-          <select aria-label="Resultado" {...register("result")}>
-            <option>1-0</option>
-            <option>0-1</option>
-            <option value="1/2-1/2">½-½</option>
-          </select>
-        </label>
-        <label>
-          Finalización
-          <select {...register("reason")}>
-            {Object.entries({
-              CHECKMATE: "Jaque mate",
-              RESIGNATION: "Rendición",
-              TIME: "Tiempo",
-              STALEMATE: "Ahogado",
-              DRAW_AGREEMENT: "Acuerdo de tablas",
-              THREEFOLD_REPETITION: "Triple repetición",
-              FIFTY_MOVE_RULE: "Regla de 50 movimientos",
-              INSUFFICIENT_MATERIAL: "Material insuficiente",
-              FORFEIT: "Incomparecencia",
-              ARBITER_DECISION: "Decisión arbitral",
-              OTHER: "Otra",
-            }).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Fecha real (Santo Domingo)
-          <input type="datetime-local" required {...register("playedAt")} />
-        </label>
-        <label>
-          PGN opcional
-          <textarea {...register("pgn")} maxLength={65536} />
-        </label>
-        <label>
-          FEN opcional
-          <input {...register("fen")} maxLength={120} />
-        </label>
-        <Button disabled={op.busy}>Enviar resultado</Button>
-        <p role="status">{op.status}</p>
-      </form>
-    </details>
   );
 }
 export function Settings({
@@ -770,15 +738,15 @@ export function Settings({
     >
       <label>
         Nombre del club
-        <input required {...register("name")} />
+        <Input required {...register("name")} />
       </label>
       <label>
         Zona horaria
-        <input required {...register("timezone")} />
+        <Input required {...register("timezone")} />
       </label>
       <label>
         Factor K para nuevas partidas
-        <input
+        <Input
           type="number"
           min={1}
           required
@@ -787,7 +755,7 @@ export function Settings({
       </label>
       <label>
         Rating inicial de nuevos jugadores
-        <input
+        <Input
           type="number"
           min={0}
           required
@@ -819,42 +787,48 @@ export function MemberEditor({
   const op = useMutation();
   const [selected, set] = useState(roles);
   return (
-    <details>
-      <summary>{roles.map((r) => roleNames[r]).join(", ")}</summary>
-      {!locked && (
-        <div className="fields">
-          {Object.entries(roleNames)
-            .filter(([r]) => r !== "SUPER_ADMIN")
-            .map(([key, label]) => (
-              <label className="row" key={key}>
-                <input
-                  type="checkbox"
-                  checked={selected.includes(key)}
-                  onChange={(e) =>
-                    set(
-                      e.target.checked
-                        ? [...selected, key]
-                        : selected.filter((r) => r !== key),
-                    )
-                  }
-                />
-                {label}
-              </label>
-            ))}
-          <Button
-            disabled={op.busy || !selected.length}
-            onClick={() =>
-              op.run(() =>
-                mutate("members", { userId, roles: selected }, "PATCH"),
-              )
-            }
-          >
-            Guardar roles
-          </Button>
-        </div>
-      )}
-      <p role="status">{op.status}</p>
-    </details>
+    <Collapsible>
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="outline">
+          {roles.map((r) => roleNames[r]).join(", ")}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {!locked && (
+          <div className="fields">
+            {Object.entries(roleNames)
+              .filter(([r]) => r !== "SUPER_ADMIN")
+              .map(([key, label]) => (
+                <label className="row" key={key}>
+                  <Checkbox
+                    aria-label={label}
+                    checked={selected.includes(key)}
+                    onCheckedChange={(checked) =>
+                      set(
+                        checked === true
+                          ? [...selected, key]
+                          : selected.filter((r) => r !== key),
+                      )
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            <Button
+              disabled={op.busy || !selected.length}
+              onClick={() =>
+                op.run(() =>
+                  mutate("members", { userId, roles: selected }, "PATCH"),
+                )
+              }
+            >
+              Guardar roles
+            </Button>
+          </div>
+        )}
+        <p role="status">{op.status}</p>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 export function AccountLink({
@@ -880,18 +854,15 @@ export function AccountLink({
     >
       <label>
         Cuenta asociada
-        <select
-          aria-label="Cuenta asociada"
+        <FormSelect
+          label="Cuenta asociada"
           value={selected}
-          onChange={(event) => setSelected(event.target.value)}
-        >
-          <option value="">Sin cuenta</option>
-          {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.name}
-            </option>
-          ))}
-        </select>
+          onValueChange={setSelected}
+          choices={[
+            { value: "", label: "Sin cuenta" },
+            ...accounts.map((a) => ({ value: a.id, label: a.name })),
+          ]}
+        />
       </label>
       <Button disabled={op.busy}>Guardar asociación</Button>
       <p role="status">{op.status}</p>
@@ -921,7 +892,11 @@ export function ScheduleForm({
             "games/" + id,
             {
               ...(at
-                ? { scheduledAt: new Date(at + "-04:00").toISOString() }
+                ? {
+                    scheduledAt: new Date(
+                      at.replace(" ", "T") + "-04:00",
+                    ).toISOString(),
+                  }
                 : {}),
               ...(arbiter === currentArbiter
                 ? {}
@@ -934,26 +909,24 @@ export function ScheduleForm({
     >
       <label>
         Horario (Santo Domingo)
-        <input
-          type="datetime-local"
+        <DateField
+          label="Horario (Santo Domingo)"
+          withTime
           value={at}
-          onChange={(event) => set(event.target.value)}
+          onValueChange={set}
         />
       </label>
       <label>
         Árbitro
-        <select
-          aria-label="Árbitro"
+        <FormSelect
+          label="Árbitro"
           value={arbiter}
-          onChange={(event) => setArbiter(event.target.value)}
-        >
-          <option value="">Sin asignar</option>
-          {arbiters.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}
-            </option>
-          ))}
-        </select>
+          onValueChange={setArbiter}
+          choices={[
+            { value: "", label: "Sin asignar" },
+            ...arbiters.map((a) => ({ value: a.id, label: a.name })),
+          ]}
+        />
       </label>
       <Button disabled={op.busy || (!at && arbiter === currentArbiter)}>
         Guardar programación
@@ -1013,24 +986,26 @@ export function TournamentEditor({
     >
       <label>
         Descripción
-        <textarea value={desc} onChange={(e) => setDesc(e.target.value)} />
+        <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} />
       </label>
       <label>
         Estado
-        <select value={state} onChange={(e) => setState(e.target.value)}>
-          {[status, ...(transitions[status] ?? [])].map((s) => (
-            <option key={s} value={s}>
-              {labels[s]}
-            </option>
-          ))}
-        </select>
+        <FormSelect
+          label="Estado"
+          value={state}
+          onValueChange={setState}
+          choices={[status, ...(transitions[status] ?? [])].map((value) => ({
+            value,
+            label: labels[value],
+          }))}
+        />
       </label>
       <label>
         <span>
-          <input
-            type="checkbox"
+          <Checkbox
+            aria-label="Publicar torneo"
             checked={pub}
-            onChange={(e) => setPub(e.target.checked)}
+            onCheckedChange={(checked) => setPub(checked === true)}
           />{" "}
           Publicar torneo
         </span>

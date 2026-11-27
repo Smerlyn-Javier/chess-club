@@ -1,3 +1,4 @@
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -29,13 +30,15 @@ function Box({
   children: React.ReactNode;
 }) {
   return (
-    <section className="panel">
-      <div className="section-head">
-        <h2>{title}</h2>
+    <Card className="panel gap-0">
+      <CardHeader className="section-head px-0">
+        <CardTitle>
+          <h2>{title}</h2>
+        </CardTitle>
         <Link href={url}>Ver todo ↗</Link>
-      </div>
-      {children}
-    </section>
+      </CardHeader>
+      <CardContent className="px-0">{children}</CardContent>
+    </Card>
   );
 }
 function Games({ rows, empty }: { rows: Row[]; empty: string }) {
@@ -50,7 +53,7 @@ function Games({ rows, empty }: { rows: Row[]; empty: string }) {
           {str(g, "whiteName")} · {str(g, "blackName")}
           <small style={{ display: "block" }}>{str(g, "tournamentName")}</small>
         </span>
-        <strong>{str(g, "result", date(g.scheduledAt))}</strong>
+        <strong>{str(g, "result", date(g.scheduledAt, true))}</strong>
       </Link>
     ))
   ) : (
@@ -62,16 +65,14 @@ function Games({ rows, empty }: { rows: Row[]; empty: string }) {
 }
 export default async function Home() {
   const data = process.env.DATABASE_URL
-    ? await Promise.allSettled(
-        [
-          "rankings",
-          "tournaments",
-          "calendar",
-          "games",
-          "seasons",
-          "statistics",
-        ].map((path) => get(path, { limit: "100" })),
-      )
+    ? await Promise.allSettled([
+        get("rankings", { limit: "5" }),
+        get("tournaments", { limit: "100" }),
+        get("calendar", { limit: "4", upcoming: "1" }),
+        get("games", { limit: "4", status: "COMPLETED" }),
+        get("seasons", { limit: "100" }),
+        get("statistics"),
+      ])
     : [];
   const values = data.map((x) => (x.status === "fulfilled" ? x.value : null));
   const [rankings, tournaments, calendar, games, seasons] = values.map(list);
@@ -153,34 +154,13 @@ export default async function Home() {
           )}
         </Box>
         <Box title="Próximos encuentros" url="/calendar">
-          <Games
-            rows={(calendar ?? [])
-              .filter(
-                (g) =>
-                  g.scheduledAt &&
-                  new Date(String(g.scheduledAt)).getTime() >= Date.now(),
-              )
-              .sort(
-                (a, b) =>
-                  Date.parse(String(a.scheduledAt)) -
-                  Date.parse(String(b.scheduledAt)),
-              )}
-            empty="No hay encuentros programados."
-          />
+          <Games rows={calendar ?? []} empty="No hay encuentros programados." />
         </Box>
       </div>
       <div className="grid" style={{ marginTop: 18 }}>
         <Box title="Últimos resultados" url="/matches">
           <Games
-            rows={(games ?? [])
-              .filter((g) =>
-                ["COMPLETED", "RESULT_CONFIRMED"].includes(String(g.status)),
-              )
-              .sort(
-                (a, b) =>
-                  Date.parse(String(b.playedAt)) -
-                  Date.parse(String(a.playedAt)),
-              )}
+            rows={games ?? []}
             empty="Aún no hay resultados confirmados."
           />
         </Box>

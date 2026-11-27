@@ -1175,6 +1175,48 @@
             }
           }
         }
+      },
+      "delete": {
+        "summary": "Cancela una partida y conserva su acta anterior",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "revisionReason"
+                ],
+                "properties": {
+                  "revisionReason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cambio guardado"
+          },
+          "409": {
+            "description": "Conflicto con el estado o las eliminatorias"
+          }
+        }
       }
     },
     "/games/{id}/results": {
@@ -1251,6 +1293,9 @@
                   },
                   "fen": {
                     "type": "string"
+                  },
+                  "confirm": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1261,6 +1306,48 @@
                 "additionalProperties": false
               }
             }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Retira el resultado de una partida",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "revisionReason"
+                ],
+                "properties": {
+                  "revisionReason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cambio guardado"
+          },
+          "409": {
+            "description": "Conflicto con el estado o las eliminatorias"
           }
         }
       }
@@ -1427,7 +1514,19 @@
           "default": {
             "description": "Error de acceso, validación o persistencia"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "upcoming",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ]
       }
     },
     "/statistics": {
@@ -1772,6 +1871,108 @@
         "responses": {
           "200": {
             "description": "Progreso, distribución de resultados y rating promedio"
+          }
+        }
+      }
+    },
+    "/matches/{id}/games": {
+      "post": {
+        "summary": "Programa una partida o registra su resultado directamente",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "result": {
+                        "type": "string",
+                        "enum": [
+                          "1-0",
+                          "0-1",
+                          "1/2-1/2"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "CHECKMATE",
+                          "RESIGNATION",
+                          "TIME",
+                          "STALEMATE",
+                          "DRAW_AGREEMENT",
+                          "THREEFOLD_REPETITION",
+                          "FIFTY_MOVE_RULE",
+                          "INSUFFICIENT_MATERIAL",
+                          "FORFEIT",
+                          "ARBITER_DECISION",
+                          "OTHER"
+                        ]
+                      },
+                      "playedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "pgn": {
+                        "type": "string"
+                      },
+                      "fen": {
+                        "type": "string"
+                      },
+                      "whiteId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "result",
+                      "reason",
+                      "playedAt",
+                      "whiteId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "whiteId",
+                      "scheduledAt"
+                    ],
+                    "properties": {
+                      "whiteId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "scheduledAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cambio guardado"
+          },
+          "409": {
+            "description": "Conflicto con el estado o las eliminatorias"
           }
         }
       }

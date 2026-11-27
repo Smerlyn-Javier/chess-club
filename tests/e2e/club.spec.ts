@@ -1,5 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+
+async function choose(page: Page, trigger: Locator, option: string | RegExp) {
+  await trigger.click();
+  await page
+    .getByRole("option", { name: option, exact: typeof option === "string" })
+    .click();
+}
 
 test("un visitante puede navegar desde el inicio y debe autenticarse para administrar", async ({
   page,
@@ -59,26 +66,32 @@ test("un administrador lleva la liga de siete jugadores desde la inscripción ha
   }
   await page.goto("/admin/seasons");
   await page.getByLabel("Nombre de la temporada").fill(season);
-  await page.getByLabel("Desde").fill("2026-10-01");
-  await page.getByLabel("Hasta").fill("2026-12-31");
+  await page
+    .getByRole("textbox", { name: "Desde", exact: true })
+    .fill("2026-10-01");
+  await page
+    .getByRole("textbox", { name: "Hasta", exact: true })
+    .fill("2026-12-31");
   await page.getByRole("button", { name: "Guardar temporada" }).click();
   await expect(page.getByText(season, { exact: true })).toBeVisible();
   await page.goto("/admin/tournaments/new");
   await page.getByLabel("Nombre del torneo").fill(tournament);
-  await page
-    .getByLabel("Temporada", { exact: true })
-    .selectOption({ label: season });
+  await choose(page, page.getByRole("combobox", { name: "Temporada" }), season);
   const next = () => page.getByRole("button", { name: "Continuar" }).click();
   await next();
-  await page.getByLabel("Sistema").selectOption("LEAGUE_PLAYOFFS");
+  await choose(
+    page,
+    page.getByRole("combobox", { name: "Sistema" }),
+    "Liga con playoffs",
+  );
   await page.getByLabel("Vueltas").fill("3");
   await next();
   for (const name of names)
-    await page.getByRole("checkbox", { name, exact: true }).check();
+    await page.getByRole("checkbox", { name, exact: true }).click();
   for (let step = 3; step <= 7; step++) await next();
   await expect(page.getByText("63", { exact: true })).toBeVisible();
   await next();
-  await page.getByLabel("Visible en el portal público").check();
+  await page.getByLabel("Visible en el portal público").click();
   const created = page.waitForResponse(
     (r) =>
       r.request().method() === "POST" &&
@@ -157,32 +170,42 @@ test("un administrador lleva la liga de siete jugadores desde la inscripción ha
   await advance();
   const finalists = (await games()).filter((g) => g.status === "SCHEDULED");
   expect(finalists).toHaveLength(1);
-  await page.goto("/admin/results?status=SCHEDULED");
-  const card = page
-    .locator("article")
-    .filter({ hasText: tournament })
-    .filter({ hasText: names[0] })
-    .first();
-  await card.getByText("Registrar resultado", { exact: true }).click();
+  const matchId = (
+    await page.request
+      .get("/api/v1/games/" + finalists[0].id)
+      .then((r) => r.json())
+  ).data.matchId;
+  await page.goto("/admin/matches/" + matchId);
+  const card = page.locator("article").filter({ hasText: names[0] });
+  await card.getByRole("button", { name: "Registrar resultado" }).click();
+  await choose(
+    page,
+    card.getByRole("combobox", { name: "Resultado" }),
+    finalists[0].whiteId === ids[0] ? /Ganan blancas/ : /Ganan negras/,
+  );
+  await choose(
+    page,
+    card.getByRole("combobox", { name: "Finalización" }),
+    "Rendición",
+  );
   await card
-    .getByLabel("Resultado", { exact: true })
-    .selectOption(finalists[0].whiteId === ids[0] ? "1-0" : "0-1");
-  await card.getByLabel("Finalización").selectOption("RESIGNATION");
-  await card
-    .getByLabel("Fecha real", { exact: false })
+    .getByRole("textbox", { name: "Fecha real (Santo Domingo)", exact: true })
     .fill("2026-12-31T12:00");
   await card.getByRole("button", { name: "Enviar resultado" }).click();
-  await expect(card).toHaveCount(0);
-  await page.goto("/admin/results?status=RESULT_SUBMITTED");
-  await page
-    .locator("article")
-    .filter({ hasText: tournament })
-    .getByRole("button", { name: "Confirmar resultado" })
-    .click();
-  await expect(
-    page.locator("article").filter({ hasText: tournament }),
-  ).toHaveCount(0);
+  await card.getByRole("button", { name: "Confirmar resultado" }).click();
+  await expect(card.getByText("Resultado confirmado")).toBeVisible();
   await advance();
+  await page.goto("/admin/matches/" + matchId);
+  await page.getByRole("button", { name: "Editar resultado" }).click();
+  await page
+    .getByLabel("Motivo de la corrección")
+    .fill("Acta revisada por la organización");
+  const corrected = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/revisions"),
+  );
+  await page.getByRole("button", { name: "Guardar corrección" }).click();
+  const revision = await corrected;
+  expect(revision.ok(), await revision.text()).toBeTruthy();
   const visitor = await browser.newContext({ baseURL });
   try {
     const result = await visitor.request.get("/api/v1/tournaments/" + t.id);
@@ -198,7 +221,7 @@ test("un administrador lleva la liga de siete jugadores desde la inscripción ha
   }
 });
 
-test("un administrador inspecciona y confirma un Excel sin duplicar jugadores", async ({
+test("la importación histórica queda fuera del menú y el endpoint sigue siendo idempotente", async ({
   page,
 }) => {
   const email = process.env.E2E_ADMIN_EMAIL,
@@ -225,51 +248,39 @@ test("un administrador inspecciona y confirma un Excel sin duplicar jugadores", 
   ]);
   const buffer = Buffer.from(await book.xlsx.writeBuffer());
   await page.goto("/admin/imports");
-  await page
-    .getByLabel("Libro Excel")
-    .setInputFiles({
-      name: "fixture-e2e.xlsx",
-      mimeType:
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      buffer,
-    });
-  await page.getByRole("button", { name: "Inspeccionar hojas" }).click();
-  await page
-    .getByRole("combobox", { name: "Nombre", exact: true })
-    .selectOption("Nombre");
-  await page
-    .getByRole("combobox", { name: "Apellido", exact: true })
-    .selectOption("Apellido");
-  const previewResponse = page.waitForResponse(
-    (r) =>
-      r.request().method() === "POST" && r.url().endsWith("/api/v1/imports"),
-  );
-  await page.getByRole("button", { name: "Validar filas" }).click();
-  const {
-    data: { fileHash },
-  } = await (await previewResponse).json();
-  await expect(
-    page.getByText("1 filas revisadas · 0 con errores"),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Confirmar importación" }).click();
-  await expect(page.getByRole("status")).toHaveText("Importación registrada.");
-  const duplicate = await page.request.post("/api/v1/imports", {
-    headers: { Origin: new URL(page.url()).origin },
-    multipart: {
-      file: {
-        name: "fixture-e2e.xlsx",
-        mimeType:
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        buffer,
-      },
-      sheet: "Plantilla",
-      firstName: "Nombre",
-      lastName: "Apellido",
-      confirm: "true",
-      fileHash,
-    },
+  await expect(page).toHaveURL(/\/admin$/);
+  const headers = { Origin: new URL(page.url()).origin };
+  const file = {
+    name: "fixture-e2e.xlsx",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer,
+  };
+  const mapping = {
+    file,
+    sheet: "Plantilla",
+    firstName: "Nombre",
+    lastName: "Apellido",
+  };
+  const preview = await page.request.post("/api/v1/imports", {
+    headers,
+    multipart: mapping,
   });
-  expect(duplicate.ok(), await duplicate.text()).toBeTruthy();
+  expect(preview.ok(), await preview.text()).toBeTruthy();
+  const {
+    data: { fileHash, rows },
+  } = await preview.json();
+  expect(rows).toHaveLength(1);
+  for (const attempt of [1, 2]) {
+    const saved = await page.request.post("/api/v1/imports", {
+      headers,
+      multipart: { ...mapping, confirm: "true", fileHash },
+    });
+    expect(
+      saved.ok(),
+      "Intento " + attempt + " " + (await saved.text()),
+    ).toBeTruthy();
+  }
   const players = await page.request.get(
     "/api/v1/players?q=" + encodeURIComponent(name),
   );

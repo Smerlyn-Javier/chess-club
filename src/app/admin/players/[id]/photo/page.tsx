@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { clubAdmin } from "@/lib/permissions/admin";
 import { serverClient } from "@/lib/supabase/server";
 import { db } from "@/lib/prisma";
@@ -66,14 +68,14 @@ export default async function Photo({
       <form action={upload.bind(null, id)}>
         <label>
           Foto pública en PNG o JPEG, hasta 800 KB
-          <input
+          <Input
             name="photo"
             type="file"
             required
             accept="image/jpeg,image/png"
           />
         </label>
-        <button>Guardar fotografía</button>
+        <Button>Guardar fotografía</Button>
       </form>
       {(await searchParams).error && (
         <p role="alert">

@@ -35,13 +35,14 @@ export const formats: Record<string, string> = {
   BULLET: "Bala",
   GENERAL: "General",
 };
-export function date(value: unknown) {
+export function date(value: unknown, time = false) {
   if (!value) return "Por definir";
   const d = new Date(String(value));
   return Number.isFinite(+d)
     ? new Intl.DateTimeFormat("es-DO", {
         timeZone: "America/Santo_Domingo",
         dateStyle: "medium",
+        ...(time ? { timeStyle: "short" } : {}),
       }).format(d)
     : "Por definir";
 }

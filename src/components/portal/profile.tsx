@@ -6,11 +6,12 @@ import Link from "next/link";
 export async function Profile({ player }: { player: Row }) {
   const id = str(player, "id"),
     base = "players/" + id;
-  const [stats, history, games, tournaments] = await Promise.all([
+  const [stats, history, games, tournaments, upcoming] = await Promise.all([
     get(base + "/statistics"),
     get(base + "/rating-history", { limit: "200" }),
-    get("games", { playerId: id, limit: "200" }),
+    get("games", { playerId: id, status: "COMPLETED", limit: "10" }),
     get("tournaments", { limit: "200" }),
+    get("calendar", { playerId: id, upcoming: "1", limit: "10" }),
   ]);
   const s = record(stats),
     all = list(games),
@@ -120,21 +121,11 @@ export async function Profile({ player }: { player: Row }) {
       </div>
       <section className="panel">
         <h2>Últimos resultados</h2>
-        <GameTable
-          rows={all
-            .filter((g) => g.status === "COMPLETED")
-            .sort(
-              (a, b) =>
-                Date.parse(str(b, "playedAt")) - Date.parse(str(a, "playedAt")),
-            )
-            .slice(0, 10)}
-        />
+        <GameTable rows={all} />
       </section>
       <section className="panel">
         <h2>Próximos enfrentamientos</h2>
-        <GameTable
-          rows={all.filter((g) => g.status === "SCHEDULED").slice(0, 10)}
-        />
+        <GameTable rows={list(upcoming)} />
       </section>
       <div className="panel">
         <h2>Campeonatos ganados</h2>

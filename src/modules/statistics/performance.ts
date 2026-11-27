@@ -5,12 +5,18 @@ export interface StatisticalGame extends FinishedGame {
   id: string;
   confirmed: boolean;
   administrative: boolean;
-  playedAt: Date;
+  playedAt: Date | null;
   modality: string;
   seasonId?: string | null;
   termination: string;
   startedAt?: Date | null;
   endedAt?: Date | null;
+}
+function chronological(a: StatisticalGame, b: StatisticalGame) {
+  return (
+    (a.playedAt?.getTime() ?? -Infinity) -
+      (b.playedAt?.getTime() ?? -Infinity) || a.id.localeCompare(b.id)
+  );
 }
 function summary(scores: number[]) {
   const total = scores.length;
@@ -37,13 +43,14 @@ export function playerStatistics(
         !g.administrative &&
         (g.whiteId === id || g.blackId === id),
     )
-    .sort((a, b) => +a.playedAt - +b.playedAt || a.id.localeCompare(b.id));
+    .sort(chronological);
   const points = (g: StatisticalGame) => score(g.result, g.whiteId === id);
-  const by = (key: (g: StatisticalGame) => string) => {
+  const by = (key: (g: StatisticalGame) => string | null) => {
     const buckets = new Map<string, number[]>();
     for (const g of games) {
-      const k = key(g),
-        values = buckets.get(k);
+      const k = key(g);
+      if (k === null) continue;
+      const values = buckets.get(k);
       if (values) values.push(points(g));
       else buckets.set(k, [points(g)]);
     }
@@ -52,6 +59,7 @@ export function playerStatistics(
   let currentWinStreak = 0,
     bestWinStreak = 0;
   for (const g of games) {
+    if (!g.playedAt) continue;
     currentWinStreak = points(g) === 1 ? currentWinStreak + 1 : 0;
     bestWinStreak = Math.max(bestWinStreak, currentWinStreak);
   }
@@ -66,7 +74,7 @@ export function playerStatistics(
     bestWinStreak,
     white: summary(games.filter((g) => g.whiteId === id).map(points)),
     black: summary(games.filter((g) => g.blackId === id).map(points)),
-    monthly: by((g) => month.format(g.playedAt)),
+    monthly: by((g) => (g.playedAt ? month.format(g.playedAt) : null)),
     seasons: by((g) => g.seasonId ?? "SIN_TEMPORADA"),
     modalities: by((g) => g.modality),
     terminations: by((g) => g.termination),
@@ -86,7 +94,7 @@ export function headToHead(
         ((g.whiteId === first.id && g.blackId === second.id) ||
           (g.whiteId === second.id && g.blackId === first.id)),
     )
-    .sort((a, b) => +a.playedAt - +b.playedAt || a.id.localeCompare(b.id));
+    .sort(chronological);
   return {
     first,
     second,
@@ -94,7 +102,7 @@ export function headToHead(
     expectedScore: expectedScore(first.rating, second.rating),
     performance: playerStatistics(first.id, games),
     games,
-    last: games.at(-1) ?? null,
+    last: games.findLast((game) => game.playedAt) ?? null,
   };
 }
 

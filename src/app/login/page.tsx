@@ -1,3 +1,10 @@
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { login, recover } from "./actions";
 export default async function Login({
   searchParams,
@@ -19,7 +26,7 @@ export default async function Login({
       <form action={login} className="grid gap-4 my-6">
         <label>
           Correo electrónico
-          <input
+          <Input
             className="block border rounded p-2 w-full"
             type="email"
             autoComplete="username"
@@ -29,7 +36,7 @@ export default async function Login({
         </label>
         <label>
           Contraseña
-          <input
+          <Input
             className="block border rounded p-2 w-full"
             type="password"
             autoComplete="current-password"
@@ -37,20 +44,24 @@ export default async function Login({
             required
           />
         </label>
-        <button className="rounded bg-emerald-900 text-white p-2">
+        <Button className="rounded bg-emerald-900 text-white p-2">
           Iniciar sesión
-        </button>
+        </Button>
       </form>
-      <details>
-        <summary>Recuperar contraseña</summary>
-        <form action={recover}>
-          <label>
-            Correo electrónico
-            <input required name="email" type="email" />
-          </label>
-          <button>Enviar enlace</button>
-        </form>
-      </details>
+      <Collapsible>
+        <CollapsibleTrigger asChild>
+          <Button variant="outline">Recuperar contraseña</Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <form action={recover}>
+            <label>
+              Correo electrónico
+              <Input required name="email" type="email" />
+            </label>
+            <Button>Enviar enlace</Button>
+          </form>
+        </CollapsibleContent>
+      </Collapsible>
     </main>
   );
 }

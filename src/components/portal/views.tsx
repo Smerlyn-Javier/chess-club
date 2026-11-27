@@ -65,7 +65,7 @@ export function GameTable({ rows }: { rows: Row[] }) {
           str(r, "whiteName"),
           str(r, "blackName"),
           str(r, "tournamentName"),
-          date(r.playedAt ?? r.scheduledAt),
+          date(r.playedAt ?? r.scheduledAt, r.playedAt == null),
           str(r, "result"),
           formats[str(r, "status")] ?? "—",
         ],
@@ -110,18 +110,24 @@ export function Standings({ rows }: { rows: Row[] }) {
 export function Bracket({
   rows,
   names = {},
+  admin = false,
 }: {
   rows: Row[];
   names?: Record<string, string>;
+  admin?: boolean;
 }) {
   return rows.length ? (
     <div className="bracket">
       {rows.map((r) => (
         <section key={str(r, "id")}>
-          <h3>Ronda {str(r, "number")}</h3>
+          <h3>
+            {r.stage === "THIRD_PLACE"
+              ? "Tercer lugar"
+              : "Ronda " + str(r, "number")}
+          </h3>
           {list(r.matches).map((m) => (
             <article key={str(m, "id")}>
-              <Link href={"/matches/" + m.id}>
+              <Link href={(admin ? "/admin/matches/" : "/matches/") + m.id}>
                 {names[str(m, "playerA")] ?? str(m, "whiteName")}
                 <br />
                 {names[str(m, "playerB")] ?? str(m, "blackName")}

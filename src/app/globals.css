@@ -1,4 +1,24 @@
 @import "tailwindcss";
+@theme inline {
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--green);
+  --color-primary-foreground: var(--paper);
+  --color-secondary: var(--paper);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--paper);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--paper);
+  --color-accent-foreground: var(--ink);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--green);
+  --color-destructive: #ad2731;
+}
 :root {
   --paper: #f7f7f2;
   --surface: #fff;
@@ -315,16 +335,7 @@ th {
   color: var(--muted);
   font-size: 12px;
 }
-input,
-select,
-textarea {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  width: 100%;
-}
+
 label {
   display: grid;
   gap: 6px;
@@ -353,21 +364,7 @@ input[type="checkbox"] {
   border: 1px solid var(--line);
   color: var(--ink);
 }
-dialog {
-  margin: auto;
-  width: min(500px, 90vw);
-  padding: 24px;
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: 12px;
-  border: 1px solid var(--line);
-}
-dialog input {
-  margin: 16px 0;
-}
-dialog::backdrop {
-  background: #08171199;
-}
+
 footer {
   border-top: 1px solid var(--line);
   display: flex;
@@ -518,3 +515,7 @@ button:disabled {
     min-height: 52px;
   }
 }
+
+[data-slot="select-trigger"] { width: 100%; }
+[data-slot="dialog-content"], [data-slot="alert-dialog-content"] { max-height: 92dvh; overflow-y: auto; }
+[data-slot="progress"] { background-color: var(--line); }

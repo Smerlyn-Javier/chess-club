@@ -1,5 +1,8 @@
 "use client";
 import { useState } from "react";
+import { FormSelect } from "@/components/ui/form-select";
+import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -83,12 +86,17 @@ export function Calendar({ events }: { events: Event[] }) {
   ) => (
     <label>
       {title}
-      <select onChange={(e) => set(e.target.value)}>
-        <option value="">Todos</option>
-        {[...new Set(values.filter(Boolean))].map((v) => (
-          <option key={v}>{v}</option>
-        ))}
-      </select>
+      <FormSelect
+        label={title}
+        onValueChange={set}
+        choices={[
+          { value: "", label: "Todos" },
+          ...[...new Set(values.filter(Boolean))].map((value) => ({
+            value,
+            label: value,
+          })),
+        ]}
+      />
     </label>
   );
   const base = new Date(day + "T12:00:00Z");
@@ -160,43 +168,47 @@ export function Calendar({ events }: { events: Event[] }) {
       <div className="between">
         <div className="tabs">
           {["Agenda", "Semana", "Mes"].map((v) => (
-            <button
+            <Button
               key={v}
               className={"btn " + (v === view ? "" : "outline")}
               onClick={() => setView(v)}
             >
               {v}
-            </button>
+            </Button>
           ))}
         </div>
-        <button className="btn outline" onClick={() => download(visible)}>
+        <Button className="btn outline" onClick={() => download(visible)}>
           <Download size={15} /> iCalendar
-        </button>
+        </Button>
       </div>
       {view !== "Agenda" && (
         <>
           <div className="between">
-            <button
+            <Button
               className="btn outline"
               aria-label="Anterior"
               onClick={() => move(-1)}
             >
               <ChevronLeft />
-            </button>
-            <input
-              type="date"
-              aria-label="Fecha de referencia"
-              style={{ width: "auto" }}
+            </Button>
+            <DateField
+              label="Fecha de referencia"
               value={day}
-              onChange={(e) => e.target.value && setDay(e.target.value)}
+              onValueChange={(value) => {
+                if (
+                  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+                  Number.isFinite(+new Date(value))
+                )
+                  setDay(value);
+              }}
             />
-            <button
+            <Button
               className="btn outline"
               aria-label="Siguiente"
               onClick={() => move(1)}
             >
               <ChevronRight />
-            </button>
+            </Button>
           </div>
           <div className="calendar-grid">
             {Array.from({ length: days }, (_, i) => {

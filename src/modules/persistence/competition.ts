@@ -217,7 +217,7 @@ export async function playoffs(tx: Tx, club: Club, t: Tournament) {
     if (
       !(await tx.game.count({ where })) ||
       (await tx.game.count({
-        where: { ...where, status: { not: "COMPLETED" } },
+        where: { ...where, status: { notIn: ["COMPLETED", "CANCELLED"] } },
       }))
     )
       reject(409, "Faltan resultados confirmados");
@@ -248,7 +248,7 @@ export async function playoffs(tx: Tx, club: Club, t: Tournament) {
       : matches;
     for (const m of deciding) {
       const games = await tx.game.findMany({
-        where: { ...where, matchId: m.id },
+        where: { ...where, matchId: m.id, status: { not: "CANCELLED" } },
       });
       if (games.some((g) => !confirmed(g)))
         reject(409, "Serie pendiente de confirmación");

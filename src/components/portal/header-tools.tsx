@@ -1,7 +1,17 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Moon, Search, UserRound, X } from "lucide-react";
+import { Moon, Search, UserRound } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FormSelect } from "@/components/ui/form-select";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 const categories: Record<string, string> = {
   player: "Jugadores",
   tournament: "Torneos",
@@ -11,7 +21,7 @@ const categories: Record<string, string> = {
 };
 type Hit = { name: string; url: string; type: string };
 export function HeaderTools() {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Hit[]>([]);
   const [category, setCategory] = useState("");
@@ -22,7 +32,7 @@ export function HeaderTools() {
     const shortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
-        dialog.current?.showModal();
+        setOpen(true);
       }
     };
     window.addEventListener("keydown", shortcut);
@@ -73,14 +83,18 @@ export function HeaderTools() {
   }, [query, category]);
   return (
     <div className="tools">
-      <button
+      <Button
+        variant="ghost"
+        size="icon"
         aria-label="Buscar en el club"
         title="Buscar (Ctrl+K)"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => setOpen(true)}
       >
         <Search size={19} />
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
         aria-label="Cambiar tema"
         onClick={() => {
           const t =
@@ -92,60 +106,62 @@ export function HeaderTools() {
         }}
       >
         <Moon size={18} />
-      </button>
+      </Button>
       <Link className="access" href="/admin">
         <UserRound size={15} /> Acceder
       </Link>
-      <dialog ref={dialog}>
-        <div className="between">
-          <h2>Buscar en el club</h2>
-          <button aria-label="Cerrar" onClick={() => dialog.current?.close()}>
-            <X />
-          </button>
-        </div>
-        <input
-          aria-label="Consulta"
-          placeholder="Buscar jugadores y competiciones…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <select
-          aria-label="Categoría"
-          value={category}
-          onChange={(event) => setCategory(event.target.value)}
-        >
-          <option value="">Todas las categorías</option>
-          {Object.entries(categories).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <div aria-live="polite">
-          {results.length
-            ? Object.entries(categories).map(([key, label]) => {
-                const group = results.filter((item) => item.type === key);
-                return (
-                  group.length > 0 && (
-                    <section key={key}>
-                      <h3>{label}</h3>
-                      {group.map((r, index) => (
-                        <Link
-                          className="row"
-                          key={r.url + index}
-                          href={r.url}
-                          onClick={() => dialog.current?.close()}
-                        >
-                          {r.name}
-                        </Link>
-                      ))}
-                    </section>
-                  )
-                );
-              })
-            : message}
-        </div>
-      </dialog>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Buscar en el club</DialogTitle>
+            <DialogDescription>
+              Busca jugadores, torneos y resultados.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            aria-label="Consulta"
+            placeholder="Buscar jugadores y competiciones…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <FormSelect
+            label="Categoría"
+            value={category}
+            onValueChange={setCategory}
+            choices={[
+              { value: "", label: "Todas las categorías" },
+              ...Object.entries(categories).map(([value, label]) => ({
+                value,
+                label,
+              })),
+            ]}
+          />
+          <div aria-live="polite">
+            {results.length
+              ? Object.entries(categories).map(([key, label]) => {
+                  const group = results.filter((item) => item.type === key);
+                  return (
+                    group.length > 0 && (
+                      <section key={key}>
+                        <h3>{label}</h3>
+                        {group.map((r, index) => (
+                          <Link
+                            className="row"
+                            key={r.url + index}
+                            href={r.url}
+                            onClick={() => setOpen(false)}
+                          >
+                            {r.name}
+                          </Link>
+                        ))}
+                      </section>
+                    )
+                  );
+                })
+              : message}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
