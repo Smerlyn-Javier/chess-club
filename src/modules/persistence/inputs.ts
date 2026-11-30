@@ -66,18 +66,21 @@ export const rules = z
     lossPoints: z.number().min(0).multipleOf(0.5).default(0),
   })
   .strict();
+const tournamentFormat = z.enum(["ROUND_ROBIN", "LEAGUE_PLAYOFFS", "SINGLE_ELIMINATION"]);
+const tournamentModality = z.enum(["BULLET", "BLITZ", "RAPID", "CLASSICAL", "GENERAL"]);
+const tournamentLegs = z.number().int().min(1).max(8);
+const tournamentDescription = z.string().max(4000);
+
 export const tournamentFields = z
   .object({
     name,
     slug: slug.optional(),
-    description: z.string().max(4000).default(""),
+    description: tournamentDescription.default(""),
     seasonId: id.optional(),
-    format: z.enum(["ROUND_ROBIN", "LEAGUE_PLAYOFFS", "SINGLE_ELIMINATION"]),
-    legs: z.number().int().min(1).max(8).default(1),
+    format: tournamentFormat,
+    legs: tournamentLegs.default(1),
     public: z.boolean().default(false),
-    modality: z
-      .enum(["BULLET", "BLITZ", "RAPID", "CLASSICAL", "GENERAL"])
-      .default("RAPID"),
+    modality: tournamentModality.default("RAPID"),
     rated: z.boolean().default(true),
     rules: rules.optional(),
     startsAt: z.coerce.date().optional(),
@@ -89,3 +92,17 @@ export const tournamentFields = z
     (t) => !t.startsAt || !t.endsAt || t.startsAt <= t.endsAt,
     "Intervalo inválido",
   );
+
+export const tournamentUpdate = z.strictObject({
+  name: name.optional(),
+  description: tournamentDescription.optional(),
+  public: z.boolean().optional(),
+  status: z.string().optional(),
+  seasonId: id.nullable().optional(),
+  startsAt: z.coerce.date().nullable().optional(),
+  endsAt: z.coerce.date().nullable().optional(),
+  format: tournamentFormat.optional(),
+  legs: tournamentLegs.optional(),
+  modality: tournamentModality.optional(),
+  rated: z.boolean().optional(),
+});

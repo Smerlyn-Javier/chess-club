@@ -13,6 +13,17 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 export interface Choice {
   id: string;
   name: string;
@@ -937,14 +948,36 @@ export function ScheduleForm({
 }
 export function TournamentEditor({
   id,
+  name,
   published,
   description,
   status,
+  seasons,
+  seasonId,
+  startsAt,
+  endsAt,
+  format,
+  modality,
+  legs,
+  rated,
+  canEditCompetition,
+  canArchive,
 }: {
   id: string;
+  name: string;
   published: boolean;
   description: string;
   status: string;
+  seasons: Choice[];
+  seasonId: string;
+  startsAt: string;
+  endsAt: string;
+  format: string;
+  modality: string;
+  legs: number;
+  rated: boolean;
+  canEditCompetition: boolean;
+  canArchive: boolean;
 }) {
   const transitions: Record<string, string[]> = {
     DRAFT: ["REGISTRATION_OPEN", "CANCELLED"],
@@ -962,56 +995,211 @@ export function TournamentEditor({
     COMPLETED: "Completado",
     CANCELLED: "Cancelado",
   };
-  const [state, setState] = useState(status),
-    [pub, setPub] = useState(published),
-    [desc, setDesc] = useState(description);
   const op = useMutation();
+  const archive = useMutation();
+  const dateOnly = (value: string) =>
+    value
+      ? new Intl.DateTimeFormat("sv-SE", {
+          timeZone: "America/Santo_Domingo",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(value))
+      : "";
+  const dateFields = [
+    {
+      key: "startsAt",
+      label: "Fecha de inicio",
+      original: dateOnly(startsAt),
+      time: "00:00:00",
+    },
+    {
+      key: "endsAt",
+      label: "Fecha de cierre",
+      original: dateOnly(endsAt),
+      time: "23:59:59",
+    },
+  ];
   return (
-    <form
-      className="fields panel"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void op.run(() =>
-          mutate(
-            "tournaments/" + id,
-            {
-              public: pub,
-              description: desc,
-              ...(state === status ? {} : { status: state }),
-            },
-            "PATCH",
-          ),
-        );
-      }}
-    >
-      <label>
-        Descripción
-        <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} />
-      </label>
-      <label>
-        Estado
-        <FormSelect
-          label="Estado"
-          value={state}
-          onValueChange={setState}
-          choices={[status, ...(transitions[status] ?? [])].map((value) => ({
-            value,
-            label: labels[value],
-          }))}
-        />
-      </label>
-      <label>
-        <span>
-          <Checkbox
-            aria-label="Publicar torneo"
-            checked={pub}
-            onCheckedChange={(checked) => setPub(checked === true)}
-          />{" "}
-          Publicar torneo
-        </span>
-      </label>
-      <Button disabled={op.busy}>Guardar cambios</Button>
-      <p role="status">{op.status}</p>
-    </form>
+    <div className="stack">
+      <form
+        className="fields panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const fields = new FormData(e.currentTarget);
+          const state = fields.get("status");
+          const dates = Object.fromEntries(
+            dateFields.flatMap(({ key, original, time }) => {
+              const value = String(fields.get(key) ?? "");
+              return value === original
+                ? []
+                : [[key, value ? value + "T" + time + "-04:00" : null]];
+            }),
+          );
+          void op.run(() =>
+            mutate(
+              "tournaments/" + id,
+              {
+                name: fields.get("name"),
+                public: fields.has("public"),
+                description: fields.get("description"),
+                seasonId: fields.get("seasonId") || null,
+                ...dates,
+                ...(canEditCompetition
+                  ? {
+                      format: fields.get("format"),
+                      modality: fields.get("modality"),
+                      legs: Number(fields.get("legs")),
+                      rated: fields.has("rated"),
+                    }
+                  : {}),
+                ...(state === status ? {} : { status: state }),
+              },
+              "PATCH",
+            ),
+          );
+        }}
+      >
+        <label>
+          Nombre
+          <Input name="name" required maxLength={160} defaultValue={name} />
+        </label>
+        <label>
+          Descripción
+          <Textarea
+            name="description"
+            maxLength={4000}
+            defaultValue={description}
+          />
+        </label>
+        <label>
+          Temporada
+          <FormSelect
+            name="seasonId"
+            label="Temporada"
+            defaultValue={seasonId}
+            choices={[
+              { value: "", label: "Sin temporada" },
+              ...seasons.map((season) => ({ value: season.id, label: season.name })),
+            ]}
+          />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {dateFields.map(({ key, label, original }) => (
+            <label key={key}>
+              {label}
+              <DateField name={key} label={label} defaultValue={original} />
+            </label>
+          ))}
+        </div>
+        {!canEditCompetition && (
+          <p>La configuración de juego queda fijada al generar las rondas.</p>
+        )}
+        <fieldset disabled={!canEditCompetition} className="fields">
+          <legend>Configuración de juego</legend>
+          <label>
+            Formato
+            <FormSelect
+              name="format"
+              label="Formato"
+              defaultValue={format}
+              disabled={!canEditCompetition}
+              choices={[
+                { value: "ROUND_ROBIN", label: "Todos contra todos" },
+                { value: "LEAGUE_PLAYOFFS", label: "Liga con playoffs" },
+                { value: "SINGLE_ELIMINATION", label: "Eliminación directa" },
+              ]}
+            />
+          </label>
+          <label>
+            Modalidad
+            <FormSelect
+              name="modality"
+              label="Modalidad"
+              defaultValue={modality}
+              disabled={!canEditCompetition}
+              choices={[
+                { value: "BULLET", label: "Bala" },
+                { value: "BLITZ", label: "Blitz" },
+                { value: "RAPID", label: "Rápido" },
+                { value: "CLASSICAL", label: "Clásico" },
+                { value: "GENERAL", label: "General" },
+              ]}
+            />
+          </label>
+          <label>
+            Vueltas
+            <Input
+              name="legs"
+              type="number"
+              min={1}
+              max={8}
+              required
+              defaultValue={legs}
+            />
+          </label>
+          <label className="row justify-start">
+            <Checkbox name="rated" defaultChecked={rated} />
+            Afecta el rating
+          </label>
+        </fieldset>
+        <label>
+          Estado
+          <FormSelect
+            name="status"
+            label="Estado"
+            defaultValue={status}
+            choices={[status, ...(transitions[status] ?? [])].map((value) => ({
+              value,
+              label: labels[value],
+            }))}
+          />
+        </label>
+        <label>
+          <span>
+            <Checkbox
+              name="public"
+              aria-label="Publicar torneo"
+              defaultChecked={published}
+            />{" "}
+            Publicar torneo
+          </span>
+        </label>
+        <Button disabled={op.busy}>Guardar cambios</Button>
+        <p role="status">{op.status}</p>
+      </form>
+      {canArchive && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive">Eliminar torneo</Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Eliminar {name}</AlertDialogTitle>
+              <AlertDialogDescription>
+                El torneo se retirará de la administración activa y del portal. Sus partidas, resultados e historial se conservarán.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <p role="status">{archive.status}</p>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={archive.busy}>Volver</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={archive.busy}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void archive.run(async () => {
+                    await mutate("tournaments/" + id, {}, "DELETE");
+                    archive.router.replace("/admin/tournaments");
+                  });
+                }}
+              >
+                Eliminar torneo
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+    </div>
   );
 }

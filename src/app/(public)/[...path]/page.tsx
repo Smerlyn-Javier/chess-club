@@ -13,6 +13,7 @@ import {
   Stats,
   Standings,
   Bracket,
+  MatchTable,
 } from "@/components/portal/views";
 import {
   get,
@@ -210,31 +211,51 @@ async function content(
       <Heading title={str(m, "whiteName") + " vs " + str(m, "blackName")}>
         <section className="panel">
           <h2>{str(m, "tournamentName")}</h2>
-          <GameTable
-            rows={list(
-              await get("games", { matchId: id, limit: "200" }),
-            ).filter((g) => g.matchId === id)}
-          />
+          {record(m._count).games === 0 ? (
+            <p className="empty">
+              Fecha por definir. Aún no hay partidas registradas.
+            </p>
+          ) : (
+            <GameTable
+              rows={list(await get("games", { matchId: id, limit: "200" }))}
+            />
+          )}
         </section>
       </Heading>
     );
   }
   let body: React.ReactNode;
+  if (key === "matches" && q.upcoming === "1") {
+    const rows = list(await get("matches", { upcoming: "1", limit: "200" }));
+    return (
+      <Heading title="Próximos enfrentamientos">
+        <Link className="text-link" href="/matches">
+          Ver todas las partidas
+        </Link>
+        <MatchTable rows={rows} />
+      </Heading>
+    );
+  }
   if (key === "calendar") {
     const rows = list(await get("calendar", { limit: "100" }));
     body = (
-      <Calendar
-        events={rows.map((r) => ({
-          id: str(r, "id"),
-          match: str(r, "matchId"),
-          white: str(r, "whiteName"),
-          black: str(r, "blackName"),
-          tournament: str(r, "tournamentName"),
-          at: str(r, "scheduledAt", ""),
-          status: formats[str(r, "status")] ?? "",
-          mode: formats[str(r, "modality")] ?? "",
-        }))}
-      />
+      <div className="stack">
+        <Link className="text-link" href="/matches?upcoming=1">
+          Próximos enfrentamientos
+        </Link>
+        <Calendar
+          events={rows.map((r) => ({
+            id: str(r, "id"),
+            match: str(r, "matchId"),
+            white: str(r, "whiteName"),
+            black: str(r, "blackName"),
+            tournament: str(r, "tournamentName"),
+            at: r.scheduledAt instanceof Date ? r.scheduledAt.toISOString() : "",
+            status: formats[str(r, "status")] ?? "",
+            mode: formats[str(r, "modality")] ?? "",
+          }))}
+        />
+      </div>
     );
   } else if (key === "rankings") {
     const seasons = list(await get("seasons"));
@@ -364,6 +385,11 @@ async function content(
     );
     body = (
       <section className="panel">
+        {key === "matches" && (
+          <Link className="text-link" href="/matches?upcoming=1">
+            Próximos enfrentamientos
+          </Link>
+        )}
         <form className="filter">
           <Input
             aria-label="Buscar por nombre"

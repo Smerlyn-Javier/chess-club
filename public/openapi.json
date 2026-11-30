@@ -634,6 +634,7 @@
       },
       "patch": {
         "summary": "PATCH tournaments/{id}",
+        "description": "Edita la información, las fechas y la publicación del torneo. El formato, la modalidad, las vueltas y el rating se pueden cambiar antes de generar las rondas.",
         "responses": {
           "200": {
             "description": "Operación realizada",
@@ -673,6 +674,23 @@
               }
             }
           }
+        }
+      },
+      "delete": {
+        "summary": "Archivar torneo",
+        "description": "Un administrador del club puede retirar el torneo de las vistas activas conservando sus partidas y resultados.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Torneo archivado" },
+          "403": { "description": "Permiso insuficiente" },
+          "404": { "description": "Torneo desconocido" }
         }
       }
     },
@@ -1013,6 +1031,17 @@
     "/matches": {
       "get": {
         "summary": "GET matches",
+        "parameters": [
+          {
+            "name": "upcoming",
+            "in": "query",
+            "description": "Encuentros pendientes en torneos activos, ordenados por la siguiente fecha programada y después por ronda. Incluye encuentros con fecha por definir.",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Operación realizada",

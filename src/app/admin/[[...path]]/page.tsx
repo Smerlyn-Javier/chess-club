@@ -25,6 +25,7 @@ import {
   PlayerList,
   Standings,
   Bracket,
+  MatchTable,
 } from "@/components/portal/views";
 import { Table } from "@/components/portal/table";
 import {
@@ -47,7 +48,6 @@ const pages: Record<string, string> = {
   games: "Partidas",
   results: "Resultados",
   calendar: "Calendario",
-  arbiters: "Árbitros",
   ratings: "Ratings",
   achievements: "Campeones",
   users: "Miembros",
@@ -63,7 +63,7 @@ const sections: Record<string, string> = {
   standings: "Clasificación",
   playoffs: "Playoffs",
 };
-const restricted = ["settings", "users", "roles", "arbiters", "audit"];
+const restricted = ["settings", "users", "roles", "audit"];
 async function view(
   key: string,
   id: string | undefined,
@@ -71,7 +71,7 @@ async function view(
   user: string,
   q: Record<string, string>,
   canManage: boolean,
-  canRevise: boolean,
+  isAdmin: boolean,
 ) {
   const read = (path: string, params: Record<string, string> = {}) =>
     get(path, { admin: "1", limit: "100", ...params }, user);
@@ -80,8 +80,24 @@ async function view(
       id: str(p, "id"),
       name: str(p, "name"),
     }));
-  if (key === "dashboard")
-    return <Stats data={record(await read("statistics"))} />;
+  if (key === "dashboard") {
+    const [stats, upcoming] = await Promise.all([
+      read("statistics"),
+      read("matches", { upcoming: "1", limit: "4" }),
+    ]);
+    return (
+      <div className="stack">
+        <section className="panel stack">
+          <h2>Próximos enfrentamientos</h2>
+          <MatchTable rows={list(upcoming)} admin />
+          <Link className="text-link" href="/admin/matches?upcoming=1">
+            Ver próximos enfrentamientos
+          </Link>
+        </section>
+        <Stats data={record(stats)} />
+      </div>
+    );
+  }
   if (key === "settings") {
     const c = record(await read("club"));
     return (
@@ -93,16 +109,12 @@ async function view(
       />
     );
   }
-  if (["arbiters", "users", "roles"].includes(key)) {
-    const m = list(await read("users"));
-    const rows =
-      key === "arbiters"
-        ? m.filter((r) => Array.isArray(r.roles) && r.roles.includes("ARBITER"))
-        : m;
+  if (["users", "roles"].includes(key)) {
+    const rows = list(await read("users"));
     return (
       <div className="panel stack">
         <Link className="btn" href="/admin/users/invite">
-          Invitar miembro
+          Crear cuenta por invitación
         </Link>
         {rows.length ? (
           rows.map((r) => (
@@ -188,16 +200,33 @@ async function view(
           }))}
         />
       );
-    else if (section === "overview")
-      body = (
+    else if (section === "overview") {
+      const [seasons, rounds] = canManage
+        ? await Promise.all([options("seasons"), read(base + "/rounds")])
+        : [[], []];
+      body = canManage ? (
         <TournamentEditor
+          key={t.updatedAt instanceof Date ? t.updatedAt.toISOString() : id}
           id={id}
+          name={str(t, "name")}
           published={Boolean(t.public)}
           description={str(t, "description", "")}
           status={str(t, "status")}
+          seasonId={str(t, "seasonId", "")}
+          seasons={seasons}
+          startsAt={t.startsAt instanceof Date ? t.startsAt.toISOString() : ""}
+          endsAt={t.endsAt instanceof Date ? t.endsAt.toISOString() : ""}
+          format={str(t, "format")}
+          modality={str(t, "modality")}
+          legs={Number(t.legs)}
+          rated={Boolean(t.rated)}
+          canEditCompetition={list(rounds).length === 0}
+          canArchive={isAdmin}
         />
+      ) : (
+        <p className="panel">{str(t, "description", "")}</p>
       );
-    else {
+    } else {
       const entries = list(await read(base + "/entries"));
       const players = await options("players");
       body = (
@@ -254,24 +283,52 @@ async function view(
       />
     );
   }
-  const resultEditor = (g: Record<string, unknown>) => (
-    <ResultForm
-      game={{
-        id: str(g, "id"),
-        status: str(g, "status"),
-        result: str(g, "result", "") || undefined,
-        reason: str(g, "reason", "") || undefined,
-        playedAt: g.playedAt ? String(g.playedAt) : undefined,
-        pgn: str(g, "pgn", ""),
-        fen: str(g, "fen", ""),
-      }}
-      canManage={canManage}
-      canRevise={canRevise}
-    />
-  );
+  const resultEditor = (g: Record<string, unknown>) =>
+    (canManage || g.assignedToCurrentUser === true) &&
+    g.tournamentStatus !== "CANCELLED" && (
+      <ResultForm
+        game={{
+          id: str(g, "id"),
+          status: str(g, "status"),
+          whiteName: str(g, "whiteName"),
+          blackName: str(g, "blackName"),
+          result: str(g, "result", "") || undefined,
+          reason: str(g, "reason", "") || undefined,
+          playedAt: g.playedAt ? String(g.playedAt) : undefined,
+          pgn: str(g, "pgn", ""),
+          fen: str(g, "fen", ""),
+        }}
+        canManage={canManage}
+        isAdmin={isAdmin}
+      />
+    );
+  const scheduleEditor = (
+    g: Record<string, unknown>,
+    arbiters: { id: string; name: string }[],
+  ) =>
+    canManage &&
+    ["SCHEDULED", "IN_PROGRESS"].includes(str(g, "tournamentStatus")) &&
+    ["SCHEDULED", "IN_PROGRESS", "POSTPONED", "DISPUTED"].includes(
+      str(g, "status"),
+    ) && (
+      <ScheduleForm
+        id={str(g, "id")}
+        currentArbiter={str(g, "arbiterId", "")}
+        arbiters={arbiters.filter(
+          (arbiter) => ![g.whiteId, g.blackId].includes(arbiter.id),
+        )}
+      />
+    );
   if (key === "matches" && id) {
-    const match = record(await read("matches/" + id));
-    const games = list(await read("games", { matchId: id, limit: "200" }));
+    const [matchData, gameData, arbiters] = await Promise.all([
+      read("matches/" + id),
+      read("games", { matchId: id, limit: "200" }),
+      canManage ? options("arbiters") : [],
+    ]);
+    const match = record(matchData);
+    const games = list(gameData).sort(
+      (a, b) => Number(a.number) - Number(b.number),
+    );
     const players = [
       { id: str(match, "playerA"), name: str(match, "whiteName") },
       { id: str(match, "playerB"), name: str(match, "blackName") },
@@ -311,8 +368,16 @@ async function view(
                 Partida {str(game, "number")} · {str(game, "whiteName")} vs.{" "}
                 {str(game, "blackName")}
               </h3>
+              <p>
+                {formats[str(game, "status")] ?? str(game, "status")} ·{" "}
+                {date(game.playedAt ?? game.scheduledAt, true)}
+              </p>
+              {typeof game.arbiterName === "string" && (
+                <p>Árbitro · {game.arbiterName}</p>
+              )}
               {game.result != null && <p>Resultado {str(game, "result")}</p>}
               {resultEditor(game)}
+              {scheduleEditor(game, arbiters)}
             </article>
           ))
         ) : (
@@ -330,36 +395,50 @@ async function view(
     calendar: "calendar",
     ratings: "rankings",
   };
-  const arbiters = key === "calendar" ? await options("arbiters") : [];
   const page = Math.max(1, parseInt(q.page) || 1);
-  const rows = list(
-    await read(resource[key] ?? key, {
+  const upcoming =
+    ["matches", "calendar"].includes(key) && q.upcoming === "1";
+  const [data, arbiters] = await Promise.all([
+    read(resource[key] ?? key, {
       q: q.q ?? "",
       limit: "25",
       page: String(page),
       ...(q.status ? { status: q.status } : {}),
-      ...(key === "calendar" && q.upcoming === "1" ? { upcoming: "1" } : {}),
+      ...(upcoming ? { upcoming: "1" } : {}),
     }),
-  );
+    key === "calendar" && canManage ? options("arbiters") : [],
+  ]);
+  const rows = list(data);
   let body: React.ReactNode;
   if (key === "players" || key === "ratings")
     body = <PlayerList rows={rows} admin rank={key === "ratings"} />;
-  else if (key === "tournaments") body = <Competitions rows={rows} admin />;
+  else if (key === "tournaments")
+    body = (
+      <section className="panel">
+        <Competitions rows={rows} admin />
+      </section>
+    );
   else if (key === "matches")
     body = (
       <section className="panel">
-        <Table
-          headers={["Jugador A", "Jugador B", "Torneo", "Resultado"]}
-          rows={rows.map((match) => ({
-            href: "/admin/matches/" + match.id,
-            values: [
-              str(match, "whiteName"),
-              str(match, "blackName"),
-              str(match, "tournamentName"),
-              match.winnerId ? "Resuelto" : "Pendiente",
-            ],
-          }))}
-        />
+        {upcoming ? (
+          <MatchTable rows={rows} admin />
+        ) : (
+          <Table
+            headers={["Jugador A", "Jugador B", "Torneo", "Ganador"]}
+            rows={rows.map((match) => ({
+              href: "/admin/matches/" + str(match, "id"),
+              values: [
+                str(match, "whiteName"),
+                str(match, "blackName"),
+                str(match, "tournamentName"),
+                match.winnerId
+                  ? str(match, match.winnerId === match.playerA ? "whiteName" : "blackName")
+                  : "—",
+              ],
+            }))}
+          />
+        )}
       </section>
     );
   else if (key === "audit")
@@ -411,13 +490,10 @@ async function view(
               {key === "calendar" ? (
                 <>
                   <p>Fecha · {date(g.scheduledAt, true)}</p>
-                  <ScheduleForm
-                    id={str(g, "id")}
-                    currentArbiter={str(g, "arbiterId", "")}
-                    arbiters={arbiters.filter(
-                      (arbiter) => ![g.whiteId, g.blackId].includes(arbiter.id),
-                    )}
-                  />
+                  {typeof g.arbiterName === "string" && (
+                    <p>Árbitro · {g.arbiterName}</p>
+                  )}
+                  {scheduleEditor(g, arbiters)}
                   {resultEditor(g)}
                 </>
               ) : (
@@ -432,9 +508,9 @@ async function view(
     );
   return (
     <div className="stack">
-      {["players", "tournaments"].includes(key) && (
-        <Link className="btn" href={"/admin/" + key + "/new"}>
-          {key === "players" ? "Nuevo jugador" : "Nuevo torneo"}
+      {key === "players" && isAdmin && (
+        <Link className="btn" href="/admin/players/new">
+          Nuevo jugador
         </Link>
       )}
       {["players", "tournaments", "seasons", "ratings"].includes(key) && (
@@ -471,9 +547,22 @@ async function view(
             <Link href="/admin/calendar">Todas</Link>
           </Button>
           <Button asChild variant={q.upcoming === "1" ? "default" : "outline"}>
-            <Link href="/admin/calendar?upcoming=1">Próximos encuentros</Link>
+            <Link href="/admin/calendar?upcoming=1">Próximas partidas con fecha</Link>
           </Button>
+          <Link className="text-link" href="/admin/matches?upcoming=1">
+            Próximos enfrentamientos
+          </Link>
         </div>
+      )}
+      {key === "matches" && (
+        <nav className="tabs" aria-label="Filtrar enfrentamientos">
+          <Link href="/admin/matches" aria-current={!upcoming ? "page" : undefined}>
+            Todos
+          </Link>
+          <Link href="/admin/matches?upcoming=1" aria-current={upcoming ? "page" : undefined}>
+            Próximos
+          </Link>
+        </nav>
       )}
       {body}
       <div className="tabs">
@@ -502,6 +591,7 @@ export default async function Admin({
   if (!user) redirect("/login");
   const { path = [] } = await params;
   const [key = "dashboard", id, section = "overview"] = path;
+  if (key === "arbiters" && path.length === 1) redirect("/admin/calendar");
   if (
     !Object.hasOwn(pages, key) ||
     path.length > 3 ||
@@ -523,7 +613,8 @@ export default async function Admin({
   const isAdmin = member.roles.some((r) =>
     ["SUPER_ADMIN", "CLUB_ADMIN"].includes(r),
   );
-  if (!isAdmin && restricted.includes(key))
+  const canManage = isAdmin || member.roles.includes("TOURNAMENT_MANAGER");
+  if (!isAdmin && (restricted.includes(key) || (key === "players" && id)))
     return (
       <p className="notice">
         Esta sección requiere permisos de administración del club.
@@ -555,22 +646,38 @@ export default async function Admin({
         <p className="crumb">
           <Link href="/admin">Administración</Link>　/　{pages[key]}
         </p>
-        <h1 className="title">
-          {id === "new"
-            ? key === "players"
-              ? "Nuevo jugador"
-              : "Nuevo torneo"
-            : pages[key]}
-        </h1>
+        <div
+          className={
+            key === "tournaments" && !id
+              ? "between tournament-list-heading"
+              : undefined
+          }
+        >
+          <h1 className="title">
+            {id === "new"
+              ? key === "players"
+                ? "Nuevo jugador"
+                : "Nuevo torneo"
+              : pages[key]}
+          </h1>
+          {key === "tournaments" && !id && canManage && (
+            <Button asChild>
+              <Link href="/admin/tournaments/new">Nuevo torneo</Link>
+            </Button>
+          )}
+        </div>
         {await view(
           key,
           id,
           section,
           user.id,
           q,
-          isAdmin || member.roles.includes("TOURNAMENT_MANAGER"),
+          canManage,
           isAdmin,
-        )}
+        ).catch((error: unknown) => {
+          if (error instanceof ServiceError && error.status === 404) notFound();
+          throw error;
+        })}
       </div>
     </div>
   );

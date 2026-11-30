@@ -10,6 +10,7 @@ export async function seasonStandings(
     where: {
       clubId,
       seasonId,
+      archivedAt: null,
       ...(admin ? {} : { public: true }),
       format: { in: ["LEAGUE_PLAYOFFS", "ROUND_ROBIN"] },
     },

@@ -1,10 +1,16 @@
-import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "../../src/lib/prisma";
+import { inviteClubMember } from "../../src/modules/clubs/administration";
 import {
   readResource,
   writeResource,
 } from "../../src/modules/persistence/service";
+
+const inviteUserByEmail = vi.hoisted(() => vi.fn());
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({ auth: { admin: { inviteUserByEmail } } }),
+}));
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)(
   "Competición en PostgreSQL",
@@ -23,7 +29,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         data: { name: "Club de prueba", slug },
       });
       await db.clubMember.create({
-        data: { clubId: club.id, userId: user, roles: ["CLUB_ADMIN"] },
+        data: { clubId: club.id, userId: user, roles: ["SUPER_ADMIN"] },
       });
     });
     afterAll(async () => {
@@ -31,7 +37,39 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       else process.env.CLUB_SLUG = oldSlug;
       await db.$disconnect();
     });
+    it("invita a un director de torneo desde una cuenta de superadministración", async () => {
+      const club = await db.club.findUniqueOrThrow({ where: { slug } });
+      const clubAdmin = randomUUID();
+      const managerUser = randomUUID();
+      await db.clubMember.create({
+        data: { clubId: club.id, userId: clubAdmin, roles: ["CLUB_ADMIN"] },
+      });
+      const input = { email: "director@example.test", role: "TOURNAMENT_MANAGER" };
+      await expect(inviteClubMember(clubAdmin, input)).rejects.toMatchObject({ status: 403 });
+      expect(inviteUserByEmail).not.toHaveBeenCalled();
+      vi.stubEnv("SUPABASE_SECRET_KEY", "local-test-key");
+      vi.stubEnv("APP_ORIGIN", "http://localhost:3000");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://localhost:54321");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "local-test-public-key");
+      inviteUserByEmail.mockResolvedValue({ data: { user: { id: managerUser } }, error: null });
+      try {
+        await inviteClubMember(user, input);
+        expect(inviteUserByEmail).toHaveBeenCalledWith(input.email, {
+          redirectTo: "http://localhost:3000/account",
+        });
+        expect(await db.clubMember.findUniqueOrThrow({
+          where: { clubId_userId: { clubId: club.id, userId: managerUser } },
+        })).toMatchObject({ roles: ["TOURNAMENT_MANAGER"] });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
     it("registra, inscribe, genera, confirma una sola vez y recalcula una corrección histórica", async () => {
+      const club = await db.club.findUniqueOrThrow({ where: { slug } });
+      const managerUser = randomUUID();
+      await db.clubMember.create({
+        data: { clubId: club.id, userId: managerUser, roles: ["TOURNAMENT_MANAGER"] },
+      });
       const players = [];
       for (let i = 0; i < 7; i++)
         players.push(
@@ -43,7 +81,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         startsAt: "2026-01-01",
         endsAt: "2026-12-31",
       })) as { id: string };
-      const t = (await post("tournaments", {
+      const manage = (path: string, input: unknown = {}) =>
+        writeResource("POST", path.split("/"), input, managerUser);
+      const t = (await manage("tournaments", {
         name: "Liga",
         format: "ROUND_ROBIN",
         seasonId: season.id,
@@ -54,8 +94,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const path = "tournaments/" + t.id;
       await post(path + "/pairings", { preview: true });
       expect(await db.game.count({ where: { tournamentId: t.id } })).toBe(0);
+      await manage(path + "/pairings");
       await post(path + "/pairings");
-      await post(path + "/pairings");
+      const upcoming = new URLSearchParams({ tournamentId: t.id, upcoming: "1" });
+      expect(await readResource(["matches"], upcoming)).toEqual(
+        expect.arrayContaining([expect.objectContaining({ scheduledAt: null, round: 1 })]),
+      );
       const games = await db.game.findMany({ where: { tournamentId: t.id } });
       expect(games.length).toBe(63);
       expect(await db.round.count({ where: { tournamentId: t.id } })).toBe(21);
@@ -70,7 +114,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         firstName: "Árbitro",
         lastName: "Local",
       })) as { id: string };
-      const club = await db.club.findUniqueOrThrow({ where: { slug } });
+      expect(
+        await readResource(["arbiters"], new URLSearchParams({ admin: "1" }), managerUser),
+      ).toContainEqual(expect.objectContaining({ id: referee.id }));
+      await expect(
+        writeResource("PATCH", endpoint.split("/"), { arbiterId: referee.id }, managerUser),
+      ).resolves.toMatchObject({ arbiterId: referee.id });
+      await expect(
+        writeResource("PATCH", endpoint.split("/"), { arbiterId: first.whiteId }, managerUser),
+      ).rejects.toMatchObject({ status: 422 });
       await db.clubMember.create({
         data: { clubId: club.id, userId: refereeUser, roles: ["ARBITER"] },
       });
@@ -110,13 +162,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         "userId",
       );
 
-      await post(endpoint + "/results", {
+      await manage(endpoint + "/results", {
         result: "1-0",
         reason: "RESIGNATION",
         playedAt: "2026-06-12",
       });
       await Promise.all([
-        post(endpoint + "/confirm"),
+        manage(endpoint + "/confirm"),
         post(endpoint + "/confirm"),
       ]);
       await post("games/" + second.id + "/results", {
@@ -128,12 +180,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(
         await db.ratingHistory.count({ where: { gameId: first.id } }),
       ).toBe(4);
-      await post(endpoint + "/revisions", {
+      await writeResource("POST", [...endpoint.split("/"), "revisions"], {
         result: "0-1",
         reason: "RESIGNATION",
         playedAt: "2026-06-12",
         revisionReason: "Acta corregida",
-      });
+      }, managerUser);
       expect(
         (
           await db.ratingHistory.findFirstOrThrow({
@@ -182,6 +234,62 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         }),
       ).rejects.toMatchObject({ status: 422 });
     }, 60000);
+    it("edita y archiva un torneo sin borrar sus resultados", async () => {
+      const playerIds = [];
+      for (const firstName of ["Editar Uno", "Editar Dos"]) {
+        const player = (await post("players", { firstName, lastName: "Prueba" })) as { id: string };
+        playerIds.push(player.id);
+      }
+      const tournament = (await post("tournaments", {
+        name: "Copa para editar",
+        format: "ROUND_ROBIN",
+        public: true,
+        playerIds,
+      })) as { id: string; slug: string };
+      const path = ["tournaments", tournament.id];
+      await expect(writeResource("PATCH", path, {
+        name: "Copa editada",
+        startsAt: "2026-12-01T00:00:00-04:00",
+        endsAt: "2026-12-15T23:59:59-04:00",
+        modality: "BLITZ",
+      }, user)).resolves.toMatchObject({ name: "Copa editada", slug: tournament.slug, modality: "BLITZ" });
+      await expect(writeResource("PATCH", path, { endsAt: "2026-11-01" }, user))
+        .rejects.toMatchObject({ status: 422 });
+      await writeResource("POST", [...path, "pairings"], {}, user);
+      await expect(writeResource("PATCH", path, { modality: "RAPID" }, user))
+        .rejects.toMatchObject({ status: 409 });
+      const game = await db.game.findFirstOrThrow({ where: { tournamentId: tournament.id } });
+      await post("games/" + game.id + "/results", {
+        result: "1-0", reason: "RESIGNATION", playedAt: "2026-12-01", confirm: true,
+      });
+      await expect(writeResource("DELETE", path, {}, randomUUID()))
+        .rejects.toMatchObject({ status: 403 });
+      const managerId = randomUUID();
+      await db.clubMember.create({
+        data: { clubId: game.clubId, userId: managerId, roles: ["TOURNAMENT_MANAGER"] },
+      });
+      await expect(writeResource("PATCH", path, { name: "Copa corregida" }, managerId))
+        .resolves.toMatchObject({ name: "Copa corregida" });
+      await expect(writeResource("DELETE", path, {}, managerId))
+        .rejects.toMatchObject({ status: 403 });
+      await writeResource("DELETE", path, {}, user);
+      await writeResource("DELETE", path, {}, user);
+      await expect(readResource(["tournaments", tournament.slug]))
+        .rejects.toMatchObject({ status: 404 });
+      await expect(readResource(path, new URLSearchParams({ admin: "1" }), user))
+        .rejects.toMatchObject({ status: 404 });
+      expect(await readResource(["tournaments"], new URLSearchParams({ admin: "1" }), user))
+        .not.toContainEqual(expect.objectContaining({ id: tournament.id }));
+      await expect(readResource(["games", game.id])).rejects.toMatchObject({ status: 404 });
+      await expect(writeResource("PATCH", path, { public: true }, user))
+        .rejects.toMatchObject({ status: 404 });
+      await expect(writeResource("DELETE", ["games", game.id, "results"], {
+        revisionReason: "Registro archivado",
+      }, user)).rejects.toMatchObject({ status: 404 });
+      await expect(db.game.findUniqueOrThrow({ where: { id: game.id } }))
+        .resolves.toMatchObject({ result: "1-0", status: "COMPLETED" });
+      expect(await db.ratingHistory.count({ where: { gameId: game.id } })).toBe(4);
+    });
     it("avanza una eliminatoria, resuelve una serie empatada y publica el campeón", async () => {
       const ids = await Promise.all(
         ["Ágata", "Berta", "Celia", "Dalia"].map(
@@ -271,12 +379,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         );
       expect(await upcoming()).toEqual([]);
       const future = new Date(Date.now() + 86400000).toISOString();
-      await writeResource(
+      await writeResource("PATCH", ["games", scheduled.id], { status: "POSTPONED" }, user);
+      await expect(writeResource(
         "PATCH",
         ["games", scheduled.id],
         { scheduledAt: future },
         user,
-      );
+      )).resolves.toMatchObject({ status: "SCHEDULED" });
       expect(await upcoming()).toEqual([
         expect.objectContaining({ id: scheduled.id }),
       ]);
@@ -295,6 +404,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         user,
       );
       expect(await upcoming()).toEqual([]);
+      expect(
+        await readResource(
+          ["matches"],
+          new URLSearchParams({ upcoming: "1", tournamentId: t.id }),
+        ),
+      ).toEqual([expect.objectContaining({ id: scheduled.matchId, scheduledAt: null })]);
       const planned = (await post("matches/" + scheduled.matchId + "/games", {
         whiteId: scheduled.whiteId,
         scheduledAt: future,

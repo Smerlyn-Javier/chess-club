@@ -120,6 +120,7 @@ model Tournament {
   rules              Json      @default("{}")
   startsAt           DateTime? @map("starts_at") @db.Timestamptz(3)
   endsAt             DateTime? @map("ends_at") @db.Timestamptz(3)
+  archivedAt         DateTime? @map("archived_at") @db.Timestamptz(3)
   championId         String?   @map("champion_id") @db.Uuid
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)

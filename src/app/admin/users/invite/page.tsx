@@ -1,39 +1,27 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormSelect } from "@/components/ui/form-select";
+import { currentUser } from "@/lib/auth";
 import { clubAdmin } from "@/lib/permissions/admin";
-import { createClient } from "@supabase/supabase-js";
-import { publicEnv } from "@/lib/supabase/env";
-import { db } from "@/lib/prisma";
+import { inviteClubMember } from "@/modules/clubs/administration";
+import { ServiceError } from "@/modules/persistence/access";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import { ZodError } from "zod";
+import Link from "next/link";
 async function invite(form: FormData) {
   "use server";
-  const { club, user } = await clubAdmin();
-  const email = z.email().parse(form.get("email"));
-  const key = z.string().min(1).parse(process.env.SUPABASE_SECRET_KEY);
-  const admin = createClient(publicEnv().url, key, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: new URL("/account", z.url().parse(process.env.APP_ORIGIN)).href,
-  });
-  if (error || !data.user) redirect("/admin/users/invite?failed=1");
-  await db.$transaction(async (tx) => {
-    await tx.clubMember.upsert({
-      where: { clubId_userId: { clubId: club.id, userId: data.user.id } },
-      create: { clubId: club.id, userId: data.user.id, roles: ["VIEWER"] },
-      update: {},
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  try {
+    await inviteClubMember(user.id, {
+      email: form.get("email"),
+      role: form.get("role") ?? "VIEWER",
     });
-    await tx.audit.create({
-      data: {
-        clubId: club.id,
-        userId: user.id,
-        action: "member.invited",
-        entityId: data.user.id,
-        details: {},
-      },
-    });
-  });
+  } catch (error) {
+    if (error instanceof ServiceError || error instanceof ZodError)
+      redirect("/admin/users/invite?failed=1");
+    throw error;
+  }
   redirect("/admin/users/invite?sent=1");
 }
 export default async function Invite({
@@ -41,24 +29,42 @@ export default async function Invite({
 }: {
   searchParams: Promise<Record<string, string>>;
 }) {
-  await clubAdmin();
+  const { member } = await clubAdmin();
+  const isSuperAdmin = member.roles.includes("SUPER_ADMIN");
+  const ready = Boolean(process.env.SUPABASE_SECRET_KEY && process.env.APP_ORIGIN);
   const q = await searchParams;
   return (
-    <section className="panel">
-      <h1>Invitar miembro</h1>
-      <p>El nuevo miembro recibe acceso de lectura al club.</p>
-      <form action={invite}>
+    <section className="panel stack">
+      <Link className="text-link" href="/admin/users">Volver a miembros</Link>
+      <h1>Crear cuenta por invitación</h1>
+      <p>La persona recibirá un enlace para activar su cuenta y elegir su contraseña.</p>
+      <form className="fields" action={invite}>
         <label>
           Correo electrónico
           <Input required name="email" type="email" />
         </label>
-        <Button disabled={!process.env.SUPABASE_SECRET_KEY}>
+        {isSuperAdmin && (
+          <label>
+            Rol en el club
+            <FormSelect
+              name="role"
+              label="Rol en el club"
+              defaultValue="TOURNAMENT_MANAGER"
+              choices={[
+                { value: "TOURNAMENT_MANAGER", label: "Director de torneo" },
+                { value: "VIEWER", label: "Espectador" },
+              ]}
+            />
+          </label>
+        )}
+        {isSuperAdmin && <p>El director puede crear torneos, generar enfrentamientos y registrar, confirmar o corregir resultados.</p>}
+        <Button disabled={!ready}>
           Enviar invitación
         </Button>
       </form>
       <p role="status">
-        {!process.env.SUPABASE_SECRET_KEY
-          ? "Falta configurar la clave de administración de Supabase."
+        {!ready
+          ? "Falta configurar Supabase o el origen de la aplicación."
           : q.sent
             ? "Invitación enviada."
             : q.failed

@@ -1,6 +1,52 @@
 import { z } from "zod";
+import { createClient } from "@supabase/supabase-js";
 import { db } from "@/lib/prisma";
+import { publicEnv } from "@/lib/supabase/env";
 import { currentClub, authorize, reject } from "@/modules/persistence/access";
+
+const invitation = z.object({
+  email: z.email(),
+  role: z.enum(["VIEWER", "TOURNAMENT_MANAGER"]),
+});
+
+export async function inviteClubMember(actor: string, body: unknown) {
+  const { email, role } = invitation.parse(body);
+  const club = await currentClub();
+  const member = await authorize(db, club.id, actor);
+  if (role === "TOURNAMENT_MANAGER" && !member.roles.includes("SUPER_ADMIN"))
+    reject(403, "La invitación de directores requiere un superadministrador.");
+
+  const key = process.env.SUPABASE_SECRET_KEY;
+  const origin = z.url().safeParse(process.env.APP_ORIGIN);
+  if (!key || !origin.success)
+    reject(503, "Las invitaciones requieren configurar Supabase y el origen de la aplicación.");
+  const admin = createClient(publicEnv().url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
+    redirectTo: new URL("/account", origin.data).href,
+  });
+  if (error || !data.user)
+    reject(422, "Supabase no pudo enviar la invitación.");
+
+  const invitedUserId = data.user.id;
+  await db.$transaction(async (tx) => {
+    await tx.clubMember.upsert({
+      where: { clubId_userId: { clubId: club.id, userId: invitedUserId } },
+      create: { clubId: club.id, userId: invitedUserId, roles: [role] },
+      update: {},
+    });
+    await tx.audit.create({
+      data: {
+        clubId: club.id,
+        userId: actor,
+        action: "member.invited",
+        entityId: invitedUserId,
+        details: { role },
+      },
+    });
+  });
+}
 const settings = z
   .object({
     name: z.string().trim().min(1).max(160),

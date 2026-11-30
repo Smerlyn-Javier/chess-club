@@ -7,6 +7,7 @@ import { currentClub, authorize, reject } from "./access";
 import { table } from "./competition";
 import { id, slugify } from "./inputs";
 import { playerStatistics, headToHead, type Result } from "../competition";
+import type { Prisma } from "../../generated/prisma/client";
 export { writeResource } from "./write";
 export { requireAdmin, ServiceError } from "./access";
 
@@ -26,7 +27,7 @@ export async function readResource(
       "ARBITER",
     ]);
   const where = { clubId },
-    visible = { clubId, ...(admin ? {} : { public: true }) };
+    visible = { clubId, archivedAt: null, ...(admin ? {} : { public: true }) };
   const page = z.coerce
     .number()
     .int()
@@ -73,16 +74,8 @@ export async function readResource(
     });
   }
   if (kind === "arbiters" && admin) {
-    const members = await db.clubMember.findMany({
-      where: { clubId, active: true, roles: { has: "ARBITER" } },
-      select: { userId: true },
-    });
     return db.player.findMany({
-      where: {
-        clubId,
-        active: true,
-        userId: { in: members.map((member) => member.userId) },
-      },
+      where: { clubId, active: true },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     });
@@ -272,25 +265,74 @@ export async function readResource(
   };
   const name = (i: string) => playerMap.get(i)?.name ?? "";
   if (kind === "matches") {
+    const upcoming = !key && query.get("upcoming") === "1";
+    const nextGame: Prisma.GameWhereInput = {
+      status: { in: ["SCHEDULED", "IN_PROGRESS"] },
+      scheduledAt: { gte: new Date() },
+    };
     const ms = await db.match.findMany({
-      where: { ...gf, ...(key ? { id: id.parse(key) } : {}) },
-      include: {
-        tournament_rounds: { select: { stage: true } },
-        _count: { select: { games: true } },
+      where: {
+        ...gf,
+        ...(key ? { id: id.parse(key) } : {}),
+        ...(upcoming
+          ? {
+              winnerId: null,
+              tournaments: { status: { in: ["SCHEDULED", "IN_PROGRESS"] } },
+              OR: [
+                {
+                  games: {
+                    some: {
+                      status: { in: ["SCHEDULED", "IN_PROGRESS", "POSTPONED"] },
+                    },
+                  },
+                },
+                {
+                  tournament_rounds: { stage: { not: "LEAGUE" } },
+                  games: { none: { status: { not: "CANCELLED" } } },
+                },
+              ],
+            }
+          : {}),
       },
-      orderBy: [{ createdAt: "desc" }, { board: "asc" }, { id: "asc" }],
-      skip,
-      take,
+      include: {
+        tournament_rounds: { select: { stage: true, number: true } },
+        _count: { select: { games: true } },
+        games: {
+          where: nextGame,
+          orderBy: [{ scheduledAt: "asc" }, { number: "asc" }],
+          select: { scheduledAt: true },
+          take: 1,
+        },
+      },
+      orderBy: upcoming
+        ? [
+            { tournament_rounds: { stage: "asc" } },
+            { tournament_rounds: { number: "asc" } },
+            { board: "asc" },
+            { id: "asc" },
+          ]
+        : [{ createdAt: "desc" }, { board: "asc" }, { id: "asc" }],
+      ...(upcoming ? {} : { skip, take }),
     });
-    const enriched = ms.map((m) => ({
+    const enriched = ms.map(({ games, ...m }) => ({
       ...m,
       stage: m.tournament_rounds.stage,
+      round: m.tournament_rounds.number,
+      scheduledAt: games[0]?.scheduledAt ?? null,
       tournamentStatus: ts.find((t) => t.id === m.tournamentId)?.status,
       whiteName: name(m.playerA),
       blackName: name(m.playerB),
       tournamentName: ts.find((t) => t.id === m.tournamentId)?.name,
     }));
     if (key) return enriched[0] ?? reject(404, "Enfrentamiento desconocido");
+    if (upcoming)
+      return enriched
+        .sort(
+          (a, b) =>
+            (a.scheduledAt?.getTime() ?? Number.MAX_VALUE) -
+            (b.scheduledAt?.getTime() ?? Number.MAX_VALUE),
+        )
+        .slice(skip, skip + take);
     return enriched;
   }
   if (kind === "games" || kind === "calendar") {
@@ -339,6 +381,16 @@ export async function readResource(
       modality: ts.find((t) => t.id === g.tournamentId)?.modality,
       whiteName: name(g.whiteId),
       blackName: name(g.blackId),
+      ...(admin
+        ? {
+            arbiterName: g.arbiterId ? name(g.arbiterId) : null,
+            assignedToCurrentUser: g.arbiterId
+              ? playerMap.get(g.arbiterId)?.userId === userId &&
+                playerMap.get(g.arbiterId)?.active === true
+              : false,
+            tournamentStatus: ts.find((t) => t.id === g.tournamentId)?.status,
+          }
+        : {}),
       tournamentName: ts.find((t) => t.id === g.tournamentId)?.name,
     }));
     return key ? (enriched[0] ?? reject(404, "Partida desconocida")) : enriched;

@@ -5,11 +5,11 @@ La aplicación arranca con Next.js y Prisma 7 en un monolito modular. La base de
 | Área | Estado |
 |---|---|
 | Persistencia | PostgreSQL con ámbitos por club, claves compuestas, migraciones y RLS. Un slug de entorno selecciona el club activo. |
-| Gestión | Jugadores, temporadas, torneos, miembros, roles, fotos y configuración. El mantenimiento de temporadas y la administración especializada de árbitros tienen cobertura parcial. |
+| Gestión | Jugadores, temporadas, torneos, miembros, roles, fotos y configuración. Los directores pueden editar torneos y asignar a un jugador activo como árbitro de otra partida. Los administradores pueden archivar torneos conservando sus resultados. El superadministrador puede invitar a un director de torneo. El mantenimiento de temporadas tiene cobertura parcial. |
 | Competición | Round Robin, liga y eliminación directa. Vista previa y generación persistente. Eliminación directa admite cuadros de 2, 4, 8 y 16 participantes. |
-| Resultados | Envío, confirmación, revisión registrada, validación PGN/FEN y actualización ELO. Las revisiones de torneos con un cuadro ya generado requieren tratamiento adicional. |
+| Resultados | Registro desde el enfrentamiento, confirmación, revisión registrada, validación PGN/FEN y actualización ELO. El director puede corregir resultados confirmados. Se rechazan las correcciones que invalidan un cuadro ya generado. |
 | Playoffs | Series, seeding, desempate adicional por API, campeón y tercer lugar configurable. Los cuadros se avanzan desde administración. La resolución manual y la configuración de siembra alternativa tienen cobertura parcial en la interfaz. |
-| Portal | Inicio, jugadores, rankings, torneos, partidas, calendario e iCalendar, estadísticas, comparador y campeones. La cobertura de BI y reconocimientos es parcial. |
+| Portal | Inicio, jugadores, rankings, torneos, partidas, calendario e iCalendar, estadísticas, comparador y campeones. La lista de próximos enfrentamientos incluye cruces con fecha por definir. La cobertura de BI y reconocimientos es parcial. |
 | Historial Excel | Importación del libro real mediante CLI, con validación e inserción idempotente de jugadores, liga, semifinales y series pendientes. La discrepancia de rating histórico está registrada para resolución. |
 | Integraciones | Autenticación SSR con Supabase. SQL de configuración para fotos públicas y señales Realtime. Invitaciones requieren una clave de servidor. |
 | Despliegue | Lockfile, automatización CI, health check y configuración Vercel. Producción requiere credenciales, aprovisionamiento y autorización. |
@@ -20,7 +20,7 @@ Portal público: /, /players, /players/[slug], /rankings, /tournaments, /tournam
 
 Administración: /admin, /admin/players, /admin/players/new, /admin/players/[id], /admin/seasons, /admin/tournaments, /admin/tournaments/new, /admin/tournaments/[id] con /entries, /rounds, /pairings, /standings y /playoffs, más /admin/matches, /admin/matches/[id], /admin/games, /admin/results, /admin/calendar, /admin/arbiters, /admin/ratings, /admin/achievements, /admin/users, /admin/roles, /admin/settings y /admin/audit.
 
-El contrato REST v1 está en public/openapi.json. Las cuatro migraciones versionadas contienen entidades de club, miembros, jugadores, temporadas, torneos, rondas, inscripciones, encuentros, partidas, ratings, revisiones, auditoría, lotes de importación, catálogos, cuota y búsqueda.
+El contrato REST v1 está en public/openapi.json. Las migraciones versionadas contienen entidades de club, miembros, jugadores, temporadas, torneos, rondas, inscripciones, encuentros, partidas, ratings, revisiones, auditoría, lotes de importación, catálogos, cuota y búsqueda.
 
 ## Bloqueos
 
@@ -30,6 +30,8 @@ El contrato REST v1 está en public/openapi.json. Las cuatro migraciones version
 - Quedan pendientes notificaciones, perfiles de cuenta más detallados, disponibilidad, reserva de mesas y ajustes completos de reglamento y cobertura ampliada de despliegue y accesibilidad.
 
 ## Verificación local
+
+- La asignación de árbitros sin cuenta, la reprogramación, los próximos enfrentamientos y los permisos del director se probaron con PostgreSQL desechable. Chromium verificó el portal, la agenda, la invitación y la corrección de resultados con Supabase Auth simulado.
 
 - Lint, TypeScript estricto y build de producción pasaron.
 - PostgreSQL desechable recibió las cuatro migraciones y el seed.

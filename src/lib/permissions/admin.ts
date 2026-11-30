@@ -6,6 +6,6 @@ export async function clubAdmin() {
   const user = await currentUser();
   if (!user) redirect("/login");
   const club = await currentClub();
-  await authorize(db, club.id, user.id);
-  return { club, user };
+  const member = await authorize(db, club.id, user.id);
+  return { club, user, member };
 }

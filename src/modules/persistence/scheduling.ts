@@ -21,7 +21,7 @@ export async function assertScheduleAvailable(
   const durations = new Map(
     (
       await tx.tournament.findMany({
-        where: { clubId },
+        where: { clubId, archivedAt: null },
         select: { id: true, rules: true },
       })
     ).map((t) => [t.id, rules.parse(t.rules).timeMinutes * 120000]),
@@ -30,6 +30,7 @@ export async function assertScheduleAvailable(
   const booked = await tx.game.findMany({
     where: {
       clubId,
+      tournaments: { archivedAt: null },
       ...(game.id ? { id: { not: game.id } } : {}),
       scheduledAt: { gte: new Date(+at - 720 * 120000), lt: end },
       status: { notIn: ["CANCELLED", "POSTPONED"] },

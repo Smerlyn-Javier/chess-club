@@ -10,6 +10,7 @@ import {
   playerFields,
   seasonFields,
   tournamentFields,
+  tournamentUpdate,
   slugify,
   rules,
 } from "./inputs";
@@ -117,15 +118,36 @@ export async function writeResource(
             (await tx.tournament.findUnique({
               where: { clubId_id: { clubId, id: id.parse(key) } },
             })) ?? reject(404, "Torneo desconocido");
+          if (method === "DELETE" && !action) {
+            await authorize(tx, clubId, userId);
+            if (t.archivedAt) return t;
+            return tx.tournament.update({
+              where: { id: t.id },
+              data: { archivedAt: new Date(), public: false },
+            });
+          }
+          if (t.archivedAt) reject(404, "Torneo desconocido");
           if (method === "PATCH" && !action) {
-            const data = z
-              .object({
-                status: z.string().optional(),
-                public: z.boolean().optional(),
-                description: z.string().max(4000).optional(),
-              })
-              .strict()
-              .parse(input);
+            const data = tournamentUpdate.parse(input);
+            const startsAt = data.startsAt === undefined ? t.startsAt : data.startsAt;
+            const endsAt = data.endsAt === undefined ? t.endsAt : data.endsAt;
+            if (startsAt && endsAt && startsAt > endsAt)
+              reject(422, "La fecha de cierre debe ser posterior o igual a la fecha de inicio.");
+            if (
+              data.seasonId &&
+              !(await tx.season.findUnique({
+                where: { clubId_id: { clubId, id: data.seasonId } },
+                select: { id: true },
+              }))
+            )
+              reject(422, "La temporada no pertenece al club.");
+            if (
+              (["format", "modality", "legs", "rated"] as const).some(
+                (field) => data[field] !== undefined && data[field] !== t[field],
+              ) &&
+              (await tx.round.count({ where: { clubId, tournamentId: t.id } }))
+            )
+              reject(409, "La configuración de juego queda fijada al generar las rondas.");
             if (data.status)
               validateTransition("tournament", t.status, data.status);
             if (data.status === "COMPLETED") {
@@ -182,6 +204,8 @@ export async function writeResource(
               where: { clubId_id: { clubId, id: id.parse(key) } },
               include: { tournaments: true, tournament_rounds: true },
             })) ?? reject(404, "Enfrentamiento desconocido");
+          if (match.tournaments.archivedAt)
+            reject(404, "Enfrentamiento desconocido");
           if (
             !["SCHEDULED", "IN_PROGRESS"].includes(match.tournaments.status) ||
             match.winnerId
@@ -255,11 +279,12 @@ export async function writeResource(
             (await tx.game.findUnique({
               where: { clubId_id: { clubId, id: id.parse(key) } },
             })) ?? reject(404, "Partida desconocida");
-          if (
-            !member.roles.some((r) =>
-              ["CLUB_ADMIN", "SUPER_ADMIN", "TOURNAMENT_MANAGER"].includes(r),
-            )
-          ) {
+          const isAdmin = member.roles.some((role) =>
+            ["SUPER_ADMIN", "CLUB_ADMIN"].includes(role),
+          );
+          const canManage =
+            isAdmin || member.roles.includes("TOURNAMENT_MANAGER");
+          if (!canManage) {
             const referee = await tx.player.findUnique({
               where: { clubId_userId: { clubId, userId } },
             });
@@ -269,6 +294,7 @@ export async function writeResource(
           const tournament = await tx.tournament.findUniqueOrThrow({
             where: { id: g.tournamentId },
           });
+          if (tournament.archivedAt) reject(404, "Partida desconocida");
           if (
             tournament.status === "CANCELLED" ||
             (tournament.status === "COMPLETED" &&
@@ -297,21 +323,18 @@ export async function writeResource(
               })
               .strict()
               .parse(input);
-            if (data.status) validateTransition("game", g.status, data.status);
+            const status =
+              data.status ??
+              (g.status === "POSTPONED" && data.scheduledAt
+                ? "SCHEDULED"
+                : undefined);
+            if (status) validateTransition("game", g.status, status);
             if (data.arbiterId) {
               const arb = await tx.player.findUnique({
                 where: { clubId_id: { clubId, id: data.arbiterId } },
               });
-              const m =
-                arb?.userId &&
-                (await tx.clubMember.findUnique({
-                  where: { clubId_userId: { clubId, userId: arb.userId } },
-                }));
               if (
                 !arb?.active ||
-                !m ||
-                !m.active ||
-                !m.roles.includes("ARBITER") ||
                 [g.whiteId, g.blackId].includes(data.arbiterId)
               )
                 reject(422, "Árbitro no válido");
@@ -334,7 +357,10 @@ export async function writeResource(
                 arbiterId,
               };
             }
-            return tx.game.update({ where: { id: g.id }, data });
+            return tx.game.update({
+              where: { id: g.id },
+              data: { ...data, status },
+            });
           }
           if (
             (method === "POST" && ["results", "revisions"].includes(action)) ||
@@ -344,20 +370,12 @@ export async function writeResource(
             const removingResult = removing && action === "results";
             const confirmed = g.status === "COMPLETED";
             const revising = action === "revisions";
-            const canManage = member.roles.some((role) =>
-              ["SUPER_ADMIN", "CLUB_ADMIN", "TOURNAMENT_MANAGER"].includes(
-                role,
-              ),
-            );
-            const isAdmin = member.roles.some((role) =>
-              ["SUPER_ADMIN", "CLUB_ADMIN"].includes(role),
-            );
             if ((removing || revising) && !canManage)
               reject(403, "Se requiere gestión del torneo");
-            if (confirmed && !isAdmin)
+            if (confirmed && removing && !isAdmin)
               reject(
                 403,
-                "Los resultados confirmados requieren un administrador del club",
+                "Retirar un resultado confirmado requiere un administrador del club",
               );
             if (revising && !confirmed)
               reject(409, "La partida no tiene un resultado confirmado");

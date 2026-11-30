@@ -29,7 +29,7 @@ const results = [
   { value: "1-0", label: "1–0 · Ganan blancas" },
   { value: "0-1", label: "0–1 · Ganan negras" },
   { value: "1/2-1/2", label: "½–½ · Tablas" },
-];
+] as const;
 
 const reasons = Object.entries({
   CHECKMATE: "Jaque mate",
@@ -42,7 +42,7 @@ const reasons = Object.entries({
   INSUFFICIENT_MATERIAL: "Material insuficiente",
   FORFEIT: "Incomparecencia",
   ARBITER_DECISION: "Decisión arbitral",
-  OTHER: "Otra",
+  OTHER: "Otra o sin especificar",
 }).map(([value, label]) => ({ value, label }));
 
 function dateInput(value?: string) {
@@ -56,6 +56,8 @@ function dateInput(value?: string) {
 type Game = {
   id: string;
   status: string;
+  whiteName: string;
+  blackName: string;
   result?: string;
   reason?: string;
   playedAt?: string;
@@ -136,17 +138,23 @@ function ResultEditor({
 }) {
   const op = useMutation();
   const [open, setOpen] = useState(false);
-  const [result, setResult] = useState(game?.result ?? "1-0");
-  const [reason, setReason] = useState(game?.reason ?? "CHECKMATE");
+  const [result, setResult] = useState(game?.result ?? "");
+  const [reason, setReason] = useState(game?.reason ?? "OTHER");
   const [whiteId, setWhiteId] = useState(match?.players[0]?.id ?? "");
   const confirmed = game?.status === "COMPLETED";
+  const white =
+    game?.whiteName ?? match?.players.find((p) => p.id === whiteId)?.name;
+  const black =
+    game?.blackName ?? match?.players.find((p) => p.id !== whiteId)?.name;
+  const winners = { "1-0": white, "0-1": black, "1/2-1/2": undefined };
   const label = match
-    ? "Cargar partida manual"
+    ? "Registrar partida ya jugada"
     : game?.result
       ? "Editar resultado"
       : "Registrar resultado";
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!result) return;
     const fields = new FormData(event.currentTarget);
     const date = fields.get("playedAt");
     const confirm =
@@ -206,13 +214,18 @@ function ResultEditor({
               label="Resultado"
               value={result}
               onValueChange={(value) => {
+                if ((value === "1/2-1/2") !== (result === "1/2-1/2"))
+                  setReason("OTHER");
                 setResult(value);
-                if (value === "1/2-1/2" && result !== "1/2-1/2")
-                  setReason("DRAW_AGREEMENT");
-                if (value !== "1/2-1/2" && result === "1/2-1/2")
-                  setReason("CHECKMATE");
               }}
-              choices={results}
+              required
+              choices={results.map((choice) => {
+                const winner = winners[choice.value];
+                return {
+                  ...choice,
+                  label: winner ? `${choice.label} (${winner})` : choice.label,
+                };
+              })}
             />
           </label>
           <label>
@@ -255,12 +268,16 @@ function ResultEditor({
           )}
           <div className="flex flex-wrap gap-2">
             {!match && !confirmed && (
-              <Button type="submit" variant="outline" disabled={op.busy}>
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={op.busy || !result}
+              >
                 Enviar resultado
               </Button>
             )}
             {(match || confirmed || canManage) && (
-              <Button type="submit" value="confirm" disabled={op.busy}>
+              <Button type="submit" value="confirm" disabled={op.busy || !result}>
                 {confirmed ? "Guardar corrección" : "Guardar y confirmar"}
               </Button>
             )}
@@ -275,17 +292,18 @@ function ResultEditor({
 export function ResultForm({
   game,
   canManage,
-  canRevise,
+  isAdmin,
 }: {
   game: Game;
   canManage: boolean;
-  canRevise: boolean;
+  isAdmin: boolean;
 }) {
   const op = useMutation();
   if (game.status === "CANCELLED")
     return <Badge variant="outline">Cancelada</Badge>;
   const confirmed = game.status === "COMPLETED";
-  const canEdit = !confirmed || canRevise;
+  const canEdit = !confirmed || canManage;
+  const canRemove = canManage && (!confirmed || isAdmin);
   return (
     <div className="stack">
       {confirmed && <Badge>Resultado confirmado</Badge>}
@@ -307,10 +325,10 @@ export function ResultForm({
             Confirmar resultado
           </Button>
         )}
-        {canManage && canEdit && game.result && (
+        {canRemove && game.result && (
           <RemoveGame game={game} removeResult />
         )}
-        {canManage && canEdit && (
+        {canRemove && (
           <RemoveGame game={game} removeResult={false} />
         )}
       </div>

@@ -47,7 +47,7 @@ function Games({ rows, empty }: { rows: Row[]; empty: string }) {
       <Link
         className="row"
         key={str(g, "id")}
-        href={"/matches/" + str(g, "matchId")}
+        href={"/matches/" + str(g, "matchId", str(g, "id"))}
       >
         <span>
           {str(g, "whiteName")} · {str(g, "blackName")}
@@ -68,7 +68,7 @@ export default async function Home() {
     ? await Promise.allSettled([
         get("rankings", { limit: "5" }),
         get("tournaments", { limit: "100" }),
-        get("calendar", { limit: "4", upcoming: "1" }),
+        get("matches", { limit: "4", upcoming: "1" }),
         get("games", { limit: "4", status: "COMPLETED" }),
         get("seasons", { limit: "100" }),
         get("statistics"),
@@ -153,8 +153,8 @@ export default async function Home() {
             </p>
           )}
         </Box>
-        <Box title="Próximos encuentros" url="/calendar">
-          <Games rows={calendar ?? []} empty="No hay encuentros programados." />
+        <Box title="Próximos encuentros" url="/matches?upcoming=1">
+          <Games rows={calendar ?? []} empty="No hay enfrentamientos pendientes." />
         </Box>
       </div>
       <div className="grid" style={{ marginTop: 18 }}>

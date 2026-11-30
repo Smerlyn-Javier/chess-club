@@ -55,6 +55,28 @@ export function Competitions({
     />
   );
 }
+export function MatchTable({ rows, admin = false }: { rows: Row[]; admin?: boolean }) {
+  if (!rows.length) return <p className="empty">No hay enfrentamientos pendientes.</p>;
+  return (
+    <Table
+      headers={["Jugador A", "Jugador B", "Torneo", "Ronda", "Fecha"]}
+      rows={rows.map((match) => ({
+        href: (admin ? "/admin" : "") + "/matches/" + str(match, "id"),
+        values: [
+          str(match, "whiteName"),
+          str(match, "blackName"),
+          str(match, "tournamentName"),
+          match.stage === "THIRD_PLACE"
+            ? "Tercer lugar"
+            : match.stage === "PLAYOFF"
+              ? "Eliminatoria · Ronda " + str(match, "round")
+              : str(match, "round"),
+          date(match.scheduledAt, true),
+        ],
+      }))}
+    />
+  );
+}
 export function GameTable({ rows }: { rows: Row[] }) {
   return (
     <Table

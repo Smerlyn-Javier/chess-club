@@ -297,6 +297,13 @@ small {
 .title {
   margin: 22px 0 28px;
 }
+.tournament-list-heading {
+  flex-wrap: wrap;
+  margin: 22px 0 28px;
+}
+.tournament-list-heading .title {
+  margin: 0;
+}
 .crumb {
   color: var(--muted);
   font-size: 13px;
