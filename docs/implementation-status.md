@@ -16,7 +16,9 @@ La aplicación arranca con Next.js y Prisma 7 en un monolito modular. La base de
 
 ## Rutas
 
-Portal público: /, /players, /players/[slug], /rankings, /tournaments, /tournaments/[slug] y pestañas /entries, /standings, /schedule, /results, /bracket, /statistics y /rules. También /matches, /matches/[id], /calendar, /statistics, /compare y /hall-of-fame.
+La portada del portal reúne la presentación del club y sus métricas en /. El portal incluye /players, /players/[slug], /rankings, /tournaments, /tournaments/[slug] y pestañas /entries, /standings, /schedule, /results, /bracket, /statistics y /rules. También /matches, /matches/[id], /calendar, /statistics, /compare y /hall-of-fame.
+
+El botón Admin de la navegación pública lleva a /login si la sesión está cerrada. Tras autenticarse, las cuentas con permisos de gestión o arbitraje aterrizan en el Resumen (/admin) y las demás vuelven a /. /account incluye la opción de cambiar la contraseña. Los enlaces de recuperación e invitación verificados abren /account/password.
 
 Administración: /admin, /admin/players, /admin/players/new, /admin/players/[id], /admin/seasons, /admin/tournaments, /admin/tournaments/new, /admin/tournaments/[id] con /entries, /rounds, /pairings, /standings y /playoffs, más /admin/matches, /admin/matches/[id], /admin/games, /admin/results, /admin/calendar, /admin/arbiters, /admin/ratings, /admin/achievements, /admin/users, /admin/roles, /admin/settings y /admin/audit.
 

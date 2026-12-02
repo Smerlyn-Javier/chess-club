@@ -5,15 +5,22 @@ import {
 } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { currentUser } from "@/lib/auth";
+import { signedInDestination } from "@/lib/permissions/admin";
+import { redirect } from "next/navigation";
 import { login, recover } from "./actions";
+import { LoginButton } from "./login-button";
 export default async function Login({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string>>;
 }) {
-  const q = await searchParams;
+  const [q, user] = await Promise.all([searchParams, currentUser()]);
+  if (user && !q.error && !q.sent) {
+    redirect(await signedInDestination(user.id));
+  }
   return (
-    <main className="mx-auto max-w-md p-8">
+    <section className="panel stack mx-auto max-w-md">
       <h1 className="text-3xl font-bold">Acceso al club</h1>
       {q.error && (
         <p role="alert">Revisa los datos de acceso y vuelve a intentarlo.</p>
@@ -44,9 +51,7 @@ export default async function Login({
             required
           />
         </label>
-        <Button className="rounded bg-emerald-900 text-white p-2">
-          Iniciar sesión
-        </Button>
+        <LoginButton />
       </form>
       <Collapsible>
         <CollapsibleTrigger asChild>
@@ -62,6 +67,6 @@ export default async function Login({
           </form>
         </CollapsibleContent>
       </Collapsible>
-    </main>
+    </section>
   );
 }

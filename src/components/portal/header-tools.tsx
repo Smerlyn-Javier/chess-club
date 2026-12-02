@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Moon, Search, UserRound } from "lucide-react";
+import { Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -27,8 +27,6 @@ export function HeaderTools() {
   const [category, setCategory] = useState("");
   const [message, setMessage] = useState("");
   useEffect(() => {
-    document.documentElement.dataset.theme =
-      localStorage.getItem("club-theme") ?? "light";
     const shortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
@@ -82,7 +80,7 @@ export function HeaderTools() {
     };
   }, [query, category]);
   return (
-    <div className="tools">
+    <>
       <Button
         variant="ghost"
         size="icon"
@@ -92,24 +90,6 @@ export function HeaderTools() {
       >
         <Search size={19} />
       </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Cambiar tema"
-        onClick={() => {
-          const t =
-            document.documentElement.dataset.theme === "dark"
-              ? "light"
-              : "dark";
-          document.documentElement.dataset.theme = t;
-          localStorage.setItem("club-theme", t);
-        }}
-      >
-        <Moon size={18} />
-      </Button>
-      <Link className="access" href="/admin">
-        <UserRound size={15} /> Acceder
-      </Link>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
@@ -162,6 +142,6 @@ export function HeaderTools() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

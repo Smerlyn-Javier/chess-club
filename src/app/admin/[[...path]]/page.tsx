@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
-import { requireAdmin, ServiceError } from "@/modules/persistence/access";
+import { ServiceError } from "@/modules/persistence/access";
+import { adminMembership } from "@/lib/permissions/admin";
 import {
   get,
   list,
@@ -600,10 +601,7 @@ export default async function Admin({
       (key !== "tournaments" || !Object.hasOwn(sections, section)))
   )
     notFound();
-  const member = await requireAdmin(user.id).catch((e) => {
-    if (e instanceof ServiceError && e.status === 403) return null;
-    throw e;
-  });
+  const member = await adminMembership(user.id);
   if (!member)
     return (
       <p className="notice">
@@ -640,7 +638,6 @@ export default async function Admin({
               {v}
             </Link>
           ))}
-        <Link href="/account">Mi cuenta</Link>
       </aside>
       <div>
         <p className="crumb">

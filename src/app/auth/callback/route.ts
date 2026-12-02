@@ -1,12 +1,11 @@
 import { serverClient } from "@/lib/supabase/server";
-import { NextResponse } from "next/server";
+import { redirect } from "next/navigation";
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const code = url.searchParams.get("code");
+  const code = new URL(request.url).searchParams.get("code");
   if (
     code &&
     !(await (await serverClient()).auth.exchangeCodeForSession(code)).error
   )
-    return NextResponse.redirect(new URL("/account", url));
-  return NextResponse.redirect(new URL("/login?error=1", url));
+    redirect("/account/password");
+  redirect("/login?error=1");
 }

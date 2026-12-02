@@ -105,6 +105,18 @@ h3 {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
+.workspace-mast {
+  background: #203c30;
+  color: #f7f7f2;
+  border-bottom-color: var(--accent);
+}
+.workspace-mast .brand small {
+  color: var(--accent);
+}
+.workspace-mast .tools button:hover {
+  background: #395044;
+  color: #f7f7f2;
+}
 .bar,
 .shell,
 footer {
@@ -408,7 +420,7 @@ footer span {
 .form-error {
   color: #a43f30;
 }
-@media (max-width: 920px) {
+@media (max-width: 1020px) {
   .bar {
     height: auto;
     min-height: 66px;
@@ -423,6 +435,8 @@ footer span {
     padding: 10px 0;
     gap: 24px;
   }
+}
+@media (max-width: 920px) {
   .hero {
     min-height: 300px;
   }

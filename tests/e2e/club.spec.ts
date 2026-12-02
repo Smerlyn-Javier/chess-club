@@ -15,12 +15,51 @@ test("un visitante puede navegar desde el inicio y debe autenticarse para admini
   await expect(
     page.getByRole("heading", { name: /Caribe Media Chess Club/i }),
   ).toBeVisible();
-  await page.goto("/rankings");
+  await expect(page.getByText("Líder del ranking", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Admin", exact: true })).toHaveAttribute(
+    "href",
+    "/login",
+  );
+  await page.getByRole("link", { name: "Rankings", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     /ranking/i,
   );
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/login/);
+});
+
+test("el administrador entra al resumen y el encabezado refleja su sesión", async ({
+  page,
+}) => {
+  const email = process.env.E2E_ADMIN_EMAIL;
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  test.skip(!email || !password, "Se requiere un administrador de pruebas.");
+
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  const admin = header.getByRole("link", { name: "Admin", exact: true });
+  await admin.click();
+  await expect(page).toHaveURL("/login");
+  await page.getByLabel("Correo electrónico", { exact: true }).fill(email!);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password!);
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Portal público" })).toHaveCount(0);
+  await header.getByRole("link", { name: "Portal público" }).click();
+
+  await expect(page).toHaveURL("/");
+  await expect(admin).toHaveAttribute("href", "/admin");
+  await admin.click();
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
+  await header.getByRole("link", { name: "Mi cuenta" }).click();
+  await expect(page.getByRole("link", { name: "Cambiar contraseña" })).toBeVisible();
+  await expect(page.getByLabel(/Nueva contraseña/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(admin).toHaveAttribute("href", "/login");
 });
 
 test("un administrador lleva la liga de siete jugadores desde la inscripción hasta el campeonato", async ({
@@ -44,7 +83,7 @@ test("un administrador lleva la liga de siete jugadores desde la inscripción ha
     .fill(email!);
   await page.getByLabel("Contraseña", { exact: true }).fill(password!);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
-  await expect(page).toHaveURL(/\/account/);
+  await expect(page).toHaveURL("/admin");
   const ids: string[] = [];
   const names: string[] = [];
   for (let i = 1; i <= 7; i++) {
@@ -237,7 +276,7 @@ test("la importación histórica queda fuera del menú y el endpoint sigue siend
     .fill(email!);
   await page.getByLabel("Contraseña", { exact: true }).fill(password!);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
-  await expect(page).toHaveURL(/\/account/);
+  await expect(page).toHaveURL("/admin");
 
   const { default: ExcelJS } = await import("exceljs");
   const name = "E2E importación " + randomUUID().slice(0, 8);
