@@ -25,3 +25,9 @@ export function formatResult(result?: string | null) {
   if (!result) return "";
   return result.replaceAll("1/2", "½").replace("-", "–");
 }
+
+export function stageLabel(stage: string, round: number) {
+  if (stage === "THIRD_PLACE") return "Tercer lugar";
+  if (stage === "PLAYOFF") return `Eliminatoria · Ronda ${round}`;
+  return `Liga · Ronda ${round}`;
+}

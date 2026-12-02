@@ -4,10 +4,10 @@ import { MembersTable } from "@/components/admin/members-table";
 import { Input } from "@/components/ui/input";
 import { GamesTable, type GamesTableVariant } from "@/components/admin/games-table";
 import type { AdminGame } from "@/components/admin/game-dialogs";
+import { stageLabel } from "@/components/admin/status-badge";
 import {
   MatchActions,
   MatchesTable,
-  stageLabel,
   type AdminMatch,
 } from "@/components/admin/matches-table";
 import { Badge } from "@/components/ui/badge";

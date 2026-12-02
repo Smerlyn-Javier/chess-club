@@ -6,18 +6,10 @@ import {
   CalendarPlus,
   ChevronRight,
   ClipboardCheck,
-  GitFork,
-  MoreHorizontal,
   Trophy,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -29,6 +21,7 @@ import {
 } from "@/components/ui/table";
 import type { Choice } from "./forms";
 import { NewGameDialog, ResultSheet } from "./game-dialogs";
+import { stageLabel } from "./status-badge";
 
 export type AdminMatch = {
   id: string;
@@ -48,12 +41,6 @@ const formatter = new Intl.DateTimeFormat("es-DO", {
   dateStyle: "medium",
   timeStyle: "short",
 });
-
-export function stageLabel(stage: string, round: number) {
-  if (stage === "THIRD_PLACE") return "Tercer lugar";
-  if (stage === "PLAYOFF") return `Eliminatoria · Ronda ${round}`;
-  return `Liga · Ronda ${round}`;
-}
 
 export function MatchesTable({
   rows,
@@ -125,10 +112,24 @@ export function MatchesTable({
                   </Link>
                 </TableCell>
                 <TableCell className="hidden max-w-56 truncate md:table-cell">
-                  {m.tournamentName}
+                  <Link
+                    href={"/admin/tournaments/" + m.tournamentId}
+                    title="Abrir torneo"
+                  >
+                    {m.tournamentName}
+                  </Link>
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground sm:table-cell">
-                  {stageLabel(m.stage, m.round)}
+                  {m.stage === "LEAGUE" ? (
+                    stageLabel(m.stage, m.round)
+                  ) : (
+                    <Link
+                      href={"/admin/tournaments/" + m.tournamentId + "/playoffs"}
+                      title="Gestionar eliminatorias"
+                    >
+                      {stageLabel(m.stage, m.round)}
+                    </Link>
+                  )}
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground lg:table-cell">
                   {next ?? <span className="italic">Por definir</span>}
@@ -149,45 +150,12 @@ export function MatchesTable({
                   )}
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-1.5">
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={"/admin/matches/" + m.id}>
-                        Gestionar
-                        <ChevronRight aria-hidden="true" />
-                      </Link>
-                    </Button>
-                    <DropdownMenu modal={false}>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={`Más acciones para ${m.playerAName} contra ${m.playerBName}`}
-                        >
-                          <MoreHorizontal />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem asChild>
-                          <Link href={"/admin/tournaments/" + m.tournamentId}>
-                            <Trophy />
-                            Abrir torneo
-                          </Link>
-                        </DropdownMenuItem>
-                        {m.stage !== "LEAGUE" && (
-                          <DropdownMenuItem asChild>
-                            <Link
-                              href={
-                                "/admin/tournaments/" + m.tournamentId + "/playoffs"
-                              }
-                            >
-                              <GitFork />
-                              Gestionar eliminatorias
-                            </Link>
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={"/admin/matches/" + m.id}>
+                      Gestionar
+                      <ChevronRight aria-hidden="true" />
+                    </Link>
+                  </Button>
                 </TableCell>
               </TableRow>
             );

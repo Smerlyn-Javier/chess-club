@@ -50,7 +50,11 @@ export function FormSelect({
         required={required && !hasEmpty}
         disabled={disabled}
       >
-        <SelectTrigger aria-label={label} aria-required={required}>
+        <SelectTrigger
+          aria-label={label}
+          aria-required={required}
+          className="w-full min-w-0"
+        >
           <SelectValue placeholder="Seleccionar…" />
         </SelectTrigger>
         <SelectContent position="popper">

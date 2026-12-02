@@ -63,8 +63,11 @@ html[data-theme="dark"] {
  * Tailwind y los componentes de shadcn/ui puedan sobrescribirlos.
  */
 @layer base {
-  * {
+  *,
+  ::before,
+  ::after {
     box-sizing: border-box;
+    border-color: var(--line);
   }
   body {
     margin: 0;
@@ -141,6 +144,7 @@ html[data-theme="dark"] {
   }
   label {
     display: grid;
+    min-width: 0;
     gap: 6px;
     font-size: 14px;
     font-weight: 550;
