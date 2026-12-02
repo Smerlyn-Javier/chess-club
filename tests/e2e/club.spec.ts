@@ -230,24 +230,26 @@ test("un administrador lleva la liga de siete jugadores desde la inscripción ha
       .then((r) => r.json())
   ).data.matchId;
   await page.goto("/admin/matches/" + matchId);
-  const card = page.locator("article").filter({ hasText: names[0] });
+  const card = page.getByRole("row").filter({ hasText: names[0] });
   await card.getByRole("button", { name: "Registrar resultado" }).click();
+  const drawer = page.getByRole("dialog", { name: "Registrar resultado" });
   await choose(
     page,
-    card.getByRole("combobox", { name: "Resultado" }),
+    drawer.getByRole("combobox", { name: "Resultado" }),
     finalists[0].whiteId === ids[0] ? /Ganan blancas/ : /Ganan negras/,
   );
   await choose(
     page,
-    card.getByRole("combobox", { name: "Finalización" }),
+    drawer.getByRole("combobox", { name: "Finalización" }),
     "Rendición",
   );
-  await card
+  await drawer
     .getByRole("textbox", { name: "Fecha real (Santo Domingo)", exact: true })
     .fill("2026-12-31T12:00");
-  await card.getByRole("button", { name: "Enviar resultado" }).click();
+  await drawer.getByRole("button", { name: "Enviar resultado" }).click();
+  await expect(drawer).toBeHidden();
   await card.getByRole("button", { name: "Confirmar resultado" }).click();
-  await expect(card.getByText("Resultado confirmado")).toBeVisible();
+  await expect(card.getByText("Confirmada")).toBeVisible();
   await advance();
   await page.goto("/admin/matches/" + matchId);
   await page.getByRole("button", { name: "Editar resultado" }).click();

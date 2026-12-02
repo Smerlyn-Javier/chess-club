@@ -22,6 +22,8 @@ El botón Admin de la navegación pública lleva a /login si la sesión está ce
 
 Administración: /admin, /admin/players, /admin/players/new, /admin/players/[id], /admin/seasons, /admin/tournaments, /admin/tournaments/new, /admin/tournaments/[id] con /entries, /rounds, /pairings, /standings y /playoffs, más /admin/matches, /admin/matches/[id], /admin/games, /admin/results, /admin/calendar, /admin/arbiters, /admin/ratings, /admin/achievements, /admin/users, /admin/roles, /admin/settings y /admin/audit.
 
+Enfrentamientos, Partidas, Resultados, Calendario y el detalle de cada enfrentamiento usan tablas con acciones por fila: el resultado se registra o corrige en un panel lateral, la programación y el árbitro en un diálogo, y retirar un resultado o cancelar una partida exige confirmación con motivo. Las partidas se filtran por estado mediante pestañas y la paginación es común a todos los listados.
+
 El contrato REST v1 está en public/openapi.json. Las migraciones versionadas contienen entidades de club, miembros, jugadores, temporadas, torneos, rondas, inscripciones, encuentros, partidas, ratings, revisiones, auditoría, lotes de importación, catálogos, cuota y búsqueda.
 
 ## Bloqueos

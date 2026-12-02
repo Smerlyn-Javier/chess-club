@@ -67,8 +67,10 @@ export function useMutation() {
       await action();
       setStatus("Operación completada.");
       router.refresh();
+      return true;
     } catch (e) {
       setStatus(e instanceof Error ? e.message : "Error de conexión.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -904,71 +906,6 @@ export function AccountLink({
   );
 }
 
-export function ScheduleForm({
-  id,
-  arbiters,
-  currentArbiter,
-}: {
-  id: string;
-  arbiters: Choice[];
-  currentArbiter: string;
-}) {
-  const op = useMutation();
-  const [at, set] = useState(""),
-    [arbiter, setArbiter] = useState(currentArbiter);
-  return (
-    <form
-      className="fields"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void op.run(() =>
-          mutate(
-            "games/" + id,
-            {
-              ...(at
-                ? {
-                    scheduledAt: new Date(
-                      at.replace(" ", "T") + "-04:00",
-                    ).toISOString(),
-                  }
-                : {}),
-              ...(arbiter === currentArbiter
-                ? {}
-                : { arbiterId: arbiter || null }),
-            },
-            "PATCH",
-          ),
-        );
-      }}
-    >
-      <label>
-        Horario (Santo Domingo)
-        <DateField
-          label="Horario (Santo Domingo)"
-          withTime
-          value={at}
-          onValueChange={set}
-        />
-      </label>
-      <label>
-        Árbitro
-        <FormSelect
-          label="Árbitro"
-          value={arbiter}
-          onValueChange={setArbiter}
-          choices={[
-            { value: "", label: "Sin asignar" },
-            ...arbiters.map((a) => ({ value: a.id, label: a.name })),
-          ]}
-        />
-      </label>
-      <Button disabled={op.busy || (!at && arbiter === currentArbiter)}>
-        Guardar programación
-      </Button>
-      <p role="status">{op.status}</p>
-    </form>
-  );
-}
 export function TournamentEditor({
   id,
   name,

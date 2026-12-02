@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   useReactTable,
@@ -55,7 +56,7 @@ export function Table({
     getSortedRowModel: getSortedRowModel(),
   });
   return (
-    <div className="scroll">
+    <div className="data-table">
       <UITab>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
@@ -74,9 +75,17 @@ export function Table({
                   <Button
                     variant="ghost"
                     size="sm"
+                    className="-ml-3 h-8 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
                     onClick={h.column.getToggleSortingHandler()}
                   >
-                    {String(h.column.columnDef.header)} ↕
+                    {String(h.column.columnDef.header)}
+                    {h.column.getIsSorted() === "asc" ? (
+                      <ArrowUp aria-hidden="true" />
+                    ) : h.column.getIsSorted() === "desc" ? (
+                      <ArrowDown aria-hidden="true" />
+                    ) : (
+                      <ArrowUpDown aria-hidden="true" className="opacity-50" />
+                    )}
                   </Button>
                 </TableHead>
               ))}

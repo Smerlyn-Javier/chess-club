@@ -32,10 +32,10 @@ export async function MembersTable({
 
   return (
     <div className="grid gap-4">
-      <div className="min-w-0 rounded-lg border bg-card">
+      <div className="data-table">
         <Table>
           <TableCaption className="sr-only">Miembros del club</TableCaption>
-          <TableHeader className="bg-muted">
+          <TableHeader>
             <TableRow>
               <TableHead scope="col">Cuenta</TableHead>
               <TableHead scope="col">Roles</TableHead>
