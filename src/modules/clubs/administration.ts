@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type User } from "@supabase/supabase-js";
 import { db } from "@/lib/prisma";
 import { publicEnv } from "@/lib/supabase/env";
 import { currentClub, authorize, reject } from "@/modules/persistence/access";
@@ -8,6 +8,74 @@ const invitation = z.object({
   email: z.email(),
   role: z.enum(["VIEWER", "TOURNAMENT_MANAGER"]),
 });
+
+function authAdmin(key: string) {
+  return createClient(publicEnv().url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  }).auth.admin;
+}
+
+type MemberIdentity = Pick<User, "id" | "email" | "user_metadata">;
+
+async function memberIdentities(actor: MemberIdentity, userIds: string[]) {
+  const identities = new Map([[actor.id, actor]]);
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!key) return identities;
+
+  const admin = authAdmin(key);
+  const otherIds = userIds.filter((id) => id !== actor.id);
+  const batchSize = 5;
+  for (let i = 0; i < otherIds.length; i += batchSize) {
+    await Promise.all(
+      otherIds.slice(i, i + batchSize).map(async (id) => {
+        const { data, error } = await admin.getUserById(id);
+        if (!error && data.user?.id === id) identities.set(id, data.user);
+      }),
+    );
+  }
+  return identities;
+}
+
+export async function listClubMembers(actor: MemberIdentity, page: number) {
+  const club = await currentClub();
+  await authorize(db, club.id, actor.id);
+  const pageSize = 20;
+  const rows = await db.clubMember.findMany({
+    where: { clubId: club.id },
+    select: { userId: true, roles: true, active: true, createdAt: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    skip: (page - 1) * pageSize,
+    take: pageSize + 1,
+  });
+  const members = rows.slice(0, pageSize);
+  const userIds = members.map((member) => member.userId);
+  const [players, identities] = await Promise.all([
+    db.player.findMany({
+      where: { clubId: club.id, userId: { in: userIds } },
+      select: { id: true, userId: true, name: true },
+    }),
+    memberIdentities(actor, userIds),
+  ]);
+  const playerByUserId = new Map(players.map((player) => [player.userId, player]));
+
+  return {
+    hasNext: rows.length > pageSize,
+    members: members.map((member) => {
+      const identity = identities.get(member.userId);
+      const player = playerByUserId.get(member.userId);
+      const metadata = identity?.user_metadata;
+      const accountName = [metadata?.full_name, metadata?.name]
+        .find((name): name is string => typeof name === "string" && Boolean(name.trim()))
+        ?.trim();
+      return {
+        ...member,
+        name: player?.name ?? accountName ?? null,
+        email: identity?.email ?? null,
+        playerId: player?.id ?? null,
+      };
+    }),
+  };
+}
 
 export async function inviteClubMember(actor: string, body: unknown) {
   const { email, role } = invitation.parse(body);
@@ -20,10 +88,7 @@ export async function inviteClubMember(actor: string, body: unknown) {
   const origin = z.url().safeParse(process.env.APP_ORIGIN);
   if (!key || !origin.success)
     reject(503, "Las invitaciones requieren configurar Supabase y el origen de la aplicación.");
-  const admin = createClient(publicEnv().url, key, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
+  const { data, error } = await authAdmin(key).inviteUserByEmail(email, {
     redirectTo: new URL("/account/password", origin.data).href,
   });
   if (error || !data.user)

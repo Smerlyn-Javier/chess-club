@@ -11,7 +11,7 @@ La aplicación arranca con Next.js y Prisma 7 en un monolito modular. La base de
 | Playoffs | Series, seeding, desempate adicional por API, campeón y tercer lugar configurable. Los cuadros se avanzan desde administración. La resolución manual y la configuración de siembra alternativa tienen cobertura parcial en la interfaz. |
 | Portal | Inicio, jugadores, rankings, torneos, partidas, calendario e iCalendar, estadísticas, comparador y campeones. La lista de próximos enfrentamientos incluye cruces con fecha por definir. La cobertura de BI y reconocimientos es parcial. |
 | Historial Excel | Importación del libro real mediante CLI, con validación e inserción idempotente de jugadores, liga, semifinales y series pendientes. La discrepancia de rating histórico está registrada para resolución. |
-| Integraciones | Autenticación SSR con Supabase. SQL de configuración para fotos públicas y señales Realtime. Invitaciones requieren una clave de servidor. |
+| Integraciones | Autenticación SSR con Supabase. SQL de configuración para fotos públicas y señales Realtime. Las invitaciones y la consulta del correo de otros miembros usan SUPABASE_SECRET_KEY en el servidor. |
 | Despliegue | Lockfile, automatización CI, health check y configuración Vercel. Producción requiere credenciales, aprovisionamiento y autorización. |
 
 ## Rutas

@@ -309,11 +309,11 @@ small {
 .title {
   margin: 22px 0 28px;
 }
-.tournament-list-heading {
+.admin-list-heading {
   flex-wrap: wrap;
   margin: 22px 0 28px;
 }
-.tournament-list-heading .title {
+.admin-list-heading .title {
   margin: 0;
 }
 .crumb {

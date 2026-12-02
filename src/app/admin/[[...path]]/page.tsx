@@ -1,4 +1,6 @@
 import { Button } from "@/components/ui/button";
+import type { User } from "@supabase/supabase-js";
+import { MembersTable } from "@/components/admin/members-table";
 import { Input } from "@/components/ui/input";
 import {
   ManualMatchResult,
@@ -34,7 +36,6 @@ import {
   Wizard,
   TournamentActions,
   Settings,
-  MemberEditor,
   ScheduleForm,
   AccountLink,
   TournamentEditor,
@@ -69,11 +70,12 @@ async function view(
   key: string,
   id: string | undefined,
   section: string,
-  user: string,
+  actor: User,
   q: Record<string, string>,
   canManage: boolean,
   isAdmin: boolean,
 ) {
+  const user = actor.id;
   const read = (path: string, params: Record<string, string> = {}) =>
     get(path, { admin: "1", limit: "100", ...params }, user);
   const options = async (kind: string) =>
@@ -110,33 +112,8 @@ async function view(
       />
     );
   }
-  if (["users", "roles"].includes(key)) {
-    const rows = list(await read("users"));
-    return (
-      <div className="panel stack">
-        <Link className="btn" href="/admin/users/invite">
-          Crear cuenta por invitación
-        </Link>
-        {rows.length ? (
-          rows.map((r) => (
-            <section key={str(r, "id")}>
-              <p>Usuario {str(r, "userId")}</p>
-              <MemberEditor
-                userId={str(r, "userId")}
-                roles={r.roles as string[]}
-                locked={
-                  r.userId === user ||
-                  (r.roles as string[]).includes("SUPER_ADMIN")
-                }
-              />
-            </section>
-          ))
-        ) : (
-          <p>Sin miembros en esta lista.</p>
-        )}
-      </div>
-    );
-  }
+  if (key === "users" || key === "roles")
+    return <MembersTable actor={actor} page={q.page} />;
   if (key === "players" && id) {
     const p = id === "new" ? {} : record(await read("players/" + id));
     const accounts =
@@ -612,6 +589,7 @@ export default async function Admin({
     ["SUPER_ADMIN", "CLUB_ADMIN"].includes(r),
   );
   const canManage = isAdmin || member.roles.includes("TOURNAMENT_MANAGER");
+  const managingMembers = key === "users" || key === "roles";
   if (!isAdmin && (restricted.includes(key) || (key === "players" && id)))
     return (
       <p className="notice">
@@ -645,8 +623,8 @@ export default async function Admin({
         </p>
         <div
           className={
-            key === "tournaments" && !id
-              ? "between tournament-list-heading"
+            (key === "tournaments" && !id) || managingMembers
+              ? "between admin-list-heading"
               : undefined
           }
         >
@@ -662,12 +640,17 @@ export default async function Admin({
               <Link href="/admin/tournaments/new">Nuevo torneo</Link>
             </Button>
           )}
+          {managingMembers && (
+            <Button asChild>
+              <Link href="/admin/users/invite">Invitar miembro</Link>
+            </Button>
+          )}
         </div>
         {await view(
           key,
           id,
           section,
-          user.id,
+          user,
           q,
           canManage,
           isAdmin,
