@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { login } from "@/app/login/actions";
+import { login, updatePassword } from "@/app/login/actions";
 import { GET as callback } from "@/app/auth/callback/route";
 import { GET as verify } from "@/app/auth/verify/route";
 import { ServiceError } from "@/modules/persistence/access";
@@ -9,6 +9,8 @@ const auth = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
   exchangeCodeForSession: vi.fn(),
   verifyOtp: vi.fn(),
+  getUser: vi.fn(),
+  updateUser: vi.fn(),
 }));
 const requireAdmin = vi.hoisted(() => vi.fn());
 
@@ -84,4 +86,17 @@ describe("enlaces de contraseña", () => {
     await expect(callback(request)).rejects.toThrow("redirect");
     expect(redirect).toHaveBeenCalledWith("/account/password");
   });
+});
+
+it("confirma el cambio de contraseña en el formulario", async () => {
+  auth.getUser.mockResolvedValue({ data: { user: { id: "member-id" } } });
+  auth.updateUser.mockResolvedValue({ error: null });
+  const form = new FormData();
+  form.set("password", "another-example-password");
+
+  await expect(updatePassword(form)).rejects.toThrow("redirect");
+  expect(auth.updateUser).toHaveBeenCalledWith({
+    password: "another-example-password",
+  });
+  expect(redirect).toHaveBeenCalledWith("/account/password?saved=1");
 });

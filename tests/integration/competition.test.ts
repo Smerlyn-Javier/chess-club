@@ -55,7 +55,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       try {
         await inviteClubMember(user, input);
         expect(inviteUserByEmail).toHaveBeenCalledWith(input.email, {
-          redirectTo: "http://localhost:3000/account",
+          redirectTo: "http://localhost:3000/account/password",
         });
         expect(await db.clubMember.findUniqueOrThrow({
           where: { clubId_userId: { clubId: club.id, userId: managerUser } },

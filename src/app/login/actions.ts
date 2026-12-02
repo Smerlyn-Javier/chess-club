@@ -32,7 +32,7 @@ export async function updatePassword(form: FormData) {
   const password = z.string().min(12).max(128).safeParse(form.get("password"));
   if (!password.success) redirect("/account/password?error=1");
   const { error } = await client.auth.updateUser({ password: password.data });
-  redirect(error ? "/account/password?error=1" : "/account?saved=1");
+  redirect(error ? "/account/password?error=1" : "/account/password?saved=1");
 }
 export async function logout() {
   await (await serverClient()).auth.signOut();

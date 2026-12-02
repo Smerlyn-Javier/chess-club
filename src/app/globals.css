@@ -179,7 +179,7 @@ footer {
 .tabs {
   gap: 9px;
 }
-.tools button {
+.tools button[data-size="icon"] {
   display: grid;
   place-items: center;
   width: 34px;

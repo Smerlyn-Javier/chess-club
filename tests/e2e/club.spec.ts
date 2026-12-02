@@ -54,12 +54,27 @@ test("el administrador entra al resumen y el encabezado refleja su sesión", asy
   await admin.click();
   await expect(page).toHaveURL("/admin");
   await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
-  await header.getByRole("link", { name: "Mi cuenta" }).click();
-  await expect(page.getByRole("link", { name: "Cambiar contraseña" })).toBeVisible();
+  const account = header.getByRole("button", { name: "Mi cuenta" });
+  await account.focus();
+  await account.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(page).toHaveURL("/admin");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(account).toBeFocused();
+  await account.click();
   await expect(page.getByLabel(/Nueva contraseña/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await menu.getByRole("menuitem", { name: "Cambiar contraseña" }).click();
+  await expect(page).toHaveURL("/account/password");
+  await expect(page.getByLabel(/Nueva contraseña/)).toBeVisible();
+  await page.goto("/account");
+  await expect(page).toHaveURL("/");
+  await account.click();
+  await menu.getByRole("menuitem", { name: "Cerrar sesión" }).click();
   await expect(page).toHaveURL("/");
   await expect(admin).toHaveAttribute("href", "/login");
+  await expect(account).toHaveCount(0);
 });
 
 test("un administrador lleva la liga de siete jugadores desde la inscripción hasta el campeonato", async ({

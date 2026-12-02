@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Crown, UserRound } from "lucide-react";
+import { Crown } from "lucide-react";
+import { AccountMenu } from "@/components/account-menu";
 import { HeaderTools } from "@/components/portal/header-tools";
 import { ThemeToggle } from "@/components/portal/theme-toggle";
 import { currentUser } from "@/lib/auth";
@@ -30,16 +31,7 @@ async function AccessLinks() {
   const user = await currentUser();
   return (
     <>
-      {user && (
-        <Link
-          className="flex items-center gap-1.5 px-2 text-sm font-medium whitespace-nowrap"
-          href="/account"
-          title="Mi cuenta"
-        >
-          <UserRound size={16} aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Mi cuenta</span>
-        </Link>
-      )}
+      {user && <AccountMenu email={user.email} />}
       <Link className="access" href={user ? "/admin" : "/login"} prefetch={false}>
         Admin
       </Link>
@@ -79,15 +71,19 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function WorkspaceShell({
+export async function WorkspaceShell({
   section,
   home,
+  showAccount = false,
   children,
 }: {
   section: string;
-  home: "/admin" | "/account" | "/";
+  home: "/admin" | "/";
+  showAccount?: boolean;
   children: React.ReactNode;
 }) {
+  const user = showAccount ? await currentUser() : null;
+
   return (
     <>
       <header className="mast workspace-mast">
@@ -95,10 +91,10 @@ export function WorkspaceShell({
           <Brand href={home} section={section} />
           <nav aria-label={section}>
             <Link href="/">Portal público</Link>
-            {home === "/admin" && <Link href="/account">Mi cuenta</Link>}
           </nav>
           <div className="tools">
             <ThemeToggle />
+            {user && <AccountMenu email={user.email} />}
           </div>
         </div>
       </header>

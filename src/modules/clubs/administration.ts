@@ -24,7 +24,7 @@ export async function inviteClubMember(actor: string, body: unknown) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: new URL("/account", origin.data).href,
+    redirectTo: new URL("/account/password", origin.data).href,
   });
   if (error || !data.user)
     reject(422, "Supabase no pudo enviar la invitación.");
