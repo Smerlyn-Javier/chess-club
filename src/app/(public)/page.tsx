@@ -112,7 +112,7 @@ export default async function Home() {
           <ArrowUpRight size={17} />
         </Link>
       </section>
-      <div className="grid metrics">
+      <div className="auto-grid metrics">
         {metrics.map(([Icon, label, value]) => (
           <div className="metric" key={label}>
             <Icon size={24} />
@@ -132,7 +132,7 @@ export default async function Home() {
           Los datos oficiales del club están temporalmente fuera de línea.
         </p>
       )}
-      <div className="grid">
+      <div className="auto-grid">
         <Box title="Ranking del club" url="/rankings">
           {rankings?.length ? (
             rankings.slice(0, 5).map((r) => (
@@ -157,7 +157,7 @@ export default async function Home() {
           <Games rows={calendar ?? []} empty="No hay enfrentamientos pendientes." />
         </Box>
       </div>
-      <div className="grid" style={{ marginTop: 18 }}>
+      <div className="auto-grid" style={{ marginTop: 18 }}>
         <Box title="Últimos resultados" url="/matches">
           <Games
             rows={games ?? []}

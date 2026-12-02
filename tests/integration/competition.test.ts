@@ -1,15 +1,16 @@
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "../../src/lib/prisma";
-import { inviteClubMember } from "../../src/modules/clubs/administration";
+import { inviteClubMember, listClubMembers } from "../../src/modules/clubs/administration";
 import {
   readResource,
   writeResource,
 } from "../../src/modules/persistence/service";
 
 const inviteUserByEmail = vi.hoisted(() => vi.fn());
+const getUserById = vi.hoisted(() => vi.fn());
 vi.mock("@supabase/supabase-js", () => ({
-  createClient: () => ({ auth: { admin: { inviteUserByEmail } } }),
+  createClient: () => ({ auth: { admin: { inviteUserByEmail, getUserById } } }),
 }));
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)(
@@ -55,13 +56,57 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       try {
         await inviteClubMember(user, input);
         expect(inviteUserByEmail).toHaveBeenCalledWith(input.email, {
-          redirectTo: "http://localhost:3000/account",
+          redirectTo: "http://localhost:3000/account/password",
         });
         expect(await db.clubMember.findUniqueOrThrow({
           where: { clubId_userId: { clubId: club.id, userId: managerUser } },
         })).toMatchObject({ roles: ["TOURNAMENT_MANAGER"] });
       } finally {
         vi.unstubAllEnvs();
+      }
+    });
+    it("consulta las identidades de los miembros autorizados del club", async () => {
+      const club = await db.club.findUniqueOrThrow({ where: { slug } });
+      const memberId = randomUUID();
+      const outsideId = randomUUID();
+      const outsideClub = await db.club.create({
+        data: { name: "Otro club", slug: "test-" + randomUUID() },
+      });
+      await db.clubMember.createMany({
+        data: [
+          { clubId: club.id, userId: memberId, roles: ["VIEWER"] },
+          { clubId: outsideClub.id, userId: outsideId, roles: ["CLUB_ADMIN"] },
+        ],
+      });
+      const actor = { id: user, email: "admin@example.test", user_metadata: {} };
+      vi.stubEnv("SUPABASE_SECRET_KEY", "local-test-key");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://localhost:54321");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "local-test-public-key");
+      getUserById.mockImplementation(async (id: string) =>
+        id === memberId
+          ? { data: { user: { id, email: "miembro@example.test", user_metadata: { full_name: "Miembro de prueba" } } }, error: null }
+          : { data: { user: null }, error: { message: "No disponible" } },
+      );
+      try {
+        await expect(listClubMembers({ ...actor, id: memberId }, 1)).rejects.toMatchObject({ status: 403 });
+        expect(getUserById).not.toHaveBeenCalled();
+        const { members } = await listClubMembers(actor, 1);
+        expect(members).toEqual(expect.arrayContaining([
+          expect.objectContaining({ userId: user, email: "admin@example.test" }),
+          expect.objectContaining({
+            userId: memberId,
+            email: "miembro@example.test",
+            name: "Miembro de prueba",
+          }),
+        ]));
+        expect(members.some((member) => member.userId === outsideId)).toBe(false);
+        expect(getUserById).not.toHaveBeenCalledWith(outsideId);
+        vi.stubEnv("SUPABASE_SECRET_KEY", "");
+        const fallback = await listClubMembers(actor, 1);
+        expect(fallback.members.find((member) => member.userId === memberId)?.email).toBeNull();
+      } finally {
+        vi.unstubAllEnvs();
+        getUserById.mockReset();
       }
     });
     it("registra, inscribe, genera, confirma una sola vez y recalcula una corrección histórica", async () => {

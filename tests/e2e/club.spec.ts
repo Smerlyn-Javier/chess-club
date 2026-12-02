@@ -15,12 +15,66 @@ test("un visitante puede navegar desde el inicio y debe autenticarse para admini
   await expect(
     page.getByRole("heading", { name: /Caribe Media Chess Club/i }),
   ).toBeVisible();
-  await page.goto("/rankings");
+  await expect(page.getByText("Líder del ranking", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Admin", exact: true })).toHaveAttribute(
+    "href",
+    "/login",
+  );
+  await page.getByRole("link", { name: "Rankings", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     /ranking/i,
   );
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/login/);
+});
+
+test("el administrador entra al resumen y el encabezado refleja su sesión", async ({
+  page,
+}) => {
+  const email = process.env.E2E_ADMIN_EMAIL;
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  test.skip(!email || !password, "Se requiere un administrador de pruebas.");
+
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  const admin = header.getByRole("link", { name: "Admin", exact: true });
+  await admin.click();
+  await expect(page).toHaveURL("/login");
+  await page.getByLabel("Correo electrónico", { exact: true }).fill(email!);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password!);
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Portal público" })).toHaveCount(0);
+  await header.getByRole("link", { name: "Portal público" }).click();
+
+  await expect(page).toHaveURL("/");
+  await expect(admin).toHaveAttribute("href", "/admin");
+  await admin.click();
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
+  const account = header.getByRole("button", { name: "Mi cuenta" });
+  await account.focus();
+  await account.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(page).toHaveURL("/admin");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(account).toBeFocused();
+  await account.click();
+  await expect(page.getByLabel(/Nueva contraseña/)).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "Cambiar contraseña" }).click();
+  await expect(page).toHaveURL("/account/password");
+  await expect(page.getByLabel(/Nueva contraseña/)).toBeVisible();
+  await page.goto("/account");
+  await expect(page).toHaveURL("/");
+  await account.click();
+  await menu.getByRole("menuitem", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(admin).toHaveAttribute("href", "/login");
+  await expect(account).toHaveCount(0);
 });
 
 test("un administrador lleva la liga de siete jugadores desde la inscripción hasta el campeonato", async ({
@@ -44,7 +98,7 @@ test("un administrador lleva la liga de siete jugadores desde la inscripción ha
     .fill(email!);
   await page.getByLabel("Contraseña", { exact: true }).fill(password!);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
-  await expect(page).toHaveURL(/\/account/);
+  await expect(page).toHaveURL("/admin");
   const ids: string[] = [];
   const names: string[] = [];
   for (let i = 1; i <= 7; i++) {
@@ -176,24 +230,26 @@ test("un administrador lleva la liga de siete jugadores desde la inscripción ha
       .then((r) => r.json())
   ).data.matchId;
   await page.goto("/admin/matches/" + matchId);
-  const card = page.locator("article").filter({ hasText: names[0] });
+  const card = page.getByRole("row").filter({ hasText: names[0] });
   await card.getByRole("button", { name: "Registrar resultado" }).click();
+  const drawer = page.getByRole("dialog", { name: "Registrar resultado" });
   await choose(
     page,
-    card.getByRole("combobox", { name: "Resultado" }),
+    drawer.getByRole("combobox", { name: "Resultado" }),
     finalists[0].whiteId === ids[0] ? /Ganan blancas/ : /Ganan negras/,
   );
   await choose(
     page,
-    card.getByRole("combobox", { name: "Finalización" }),
+    drawer.getByRole("combobox", { name: "Finalización" }),
     "Rendición",
   );
-  await card
+  await drawer
     .getByRole("textbox", { name: "Fecha real (Santo Domingo)", exact: true })
     .fill("2026-12-31T12:00");
-  await card.getByRole("button", { name: "Enviar resultado" }).click();
+  await drawer.getByRole("button", { name: "Enviar resultado" }).click();
+  await expect(drawer).toBeHidden();
   await card.getByRole("button", { name: "Confirmar resultado" }).click();
-  await expect(card.getByText("Resultado confirmado")).toBeVisible();
+  await expect(card.getByText("Confirmada")).toBeVisible();
   await advance();
   await page.goto("/admin/matches/" + matchId);
   await page.getByRole("button", { name: "Editar resultado" }).click();
@@ -237,7 +293,7 @@ test("la importación histórica queda fuera del menú y el endpoint sigue siend
     .fill(email!);
   await page.getByLabel("Contraseña", { exact: true }).fill(password!);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
-  await expect(page).toHaveURL(/\/account/);
+  await expect(page).toHaveURL("/admin");
 
   const { default: ExcelJS } = await import("exceljs");
   const name = "E2E importación " + randomUUID().slice(0, 8);

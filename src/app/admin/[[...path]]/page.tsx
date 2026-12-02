@@ -1,23 +1,46 @@
 import { Button } from "@/components/ui/button";
+import type { User } from "@supabase/supabase-js";
+import { MembersTable } from "@/components/admin/members-table";
 import { Input } from "@/components/ui/input";
+import { GamesTable, type GamesTableVariant } from "@/components/admin/games-table";
+import type { AdminGame } from "@/components/admin/game-dialogs";
+import { stageLabel } from "@/components/admin/status-badge";
 import {
-  ManualMatchResult,
-  ResultForm,
-  ScheduleMatchGame,
-} from "@/components/admin/result-form";
-import { FormSelect } from "@/components/ui/form-select";
+  MatchActions,
+  MatchesTable,
+  type AdminMatch,
+} from "@/components/admin/matches-table";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
+import {
+  Award,
+  CalendarDays,
+  ChartLine,
+  ClipboardList,
+  Crown,
+  History,
+  LayoutDashboard,
+  ListChecks,
+  Search,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  Swords,
+  Trophy,
+  Users,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
-import { requireAdmin, ServiceError } from "@/modules/persistence/access";
+import { ServiceError } from "@/modules/persistence/access";
+import { adminMembership } from "@/lib/permissions/admin";
 import {
   get,
   list,
   record,
   str,
   date,
-  formats,
+  type Row,
 } from "@/components/portal/data";
 import {
   Stats,
@@ -25,7 +48,6 @@ import {
   PlayerList,
   Standings,
   Bracket,
-  MatchTable,
 } from "@/components/portal/views";
 import { Table } from "@/components/portal/table";
 import {
@@ -33,8 +55,6 @@ import {
   Wizard,
   TournamentActions,
   Settings,
-  MemberEditor,
-  ScheduleForm,
   AccountLink,
   TournamentEditor,
 } from "@/components/admin/forms";
@@ -64,15 +84,115 @@ const sections: Record<string, string> = {
   playoffs: "Playoffs",
 };
 const restricted = ["settings", "users", "roles", "audit"];
+const navigation: { group: string; items: [string, LucideIcon][] }[] = [
+  { group: "General", items: [["dashboard", LayoutDashboard]] },
+  {
+    group: "Competición",
+    items: [
+      ["tournaments", Trophy],
+      ["seasons", CalendarDays],
+      ["matches", Swords],
+      ["games", ClipboardList],
+      ["results", ListChecks],
+      ["calendar", CalendarDays],
+    ],
+  },
+  {
+    group: "Jugadores",
+    items: [
+      ["players", UserRound],
+      ["ratings", ChartLine],
+      ["achievements", Award],
+    ],
+  },
+  {
+    group: "Club",
+    items: [
+      ["users", Users],
+      ["roles", ShieldCheck],
+      ["settings", SettingsIcon],
+      ["audit", History],
+    ],
+  },
+];
+const statusTabs: [string, string][] = [
+  ["", "Todas"],
+  ["SCHEDULED", "Programadas"],
+  ["RESULT_SUBMITTED", "Por confirmar"],
+  ["COMPLETED", "Confirmadas"],
+  ["CANCELLED", "Canceladas"],
+];
+const iso = (value: unknown) =>
+  value instanceof Date
+    ? value.toISOString()
+    : typeof value === "string" && value
+      ? value
+      : undefined;
+const opt = (row: Row, key: string) => str(row, key, "") || undefined;
+function toMatch(m: Row): AdminMatch {
+  return {
+    id: str(m, "id"),
+    tournamentId: str(m, "tournamentId"),
+    tournamentName: str(m, "tournamentName"),
+    playerAName: str(m, "whiteName"),
+    playerBName: str(m, "blackName"),
+    stage: str(m, "stage"),
+    round: Number(m.round),
+    scheduledAt: iso(m.scheduledAt),
+    games: Number(record(m._count).games ?? 0),
+    winnerName: m.winnerId
+      ? str(m, m.winnerId === m.playerA ? "whiteName" : "blackName")
+      : undefined,
+  };
+}
+function Pagination({
+  page,
+  hasNext,
+  q,
+}: {
+  page: number;
+  hasNext: boolean;
+  q: Record<string, string>;
+}) {
+  if (page === 1 && !hasNext) return null;
+  const href = (n: number) => "?" + new URLSearchParams({ ...q, page: String(n) });
+  return (
+    <nav aria-label="Paginación" className="flex items-center justify-end gap-2">
+      <span className="mr-1 text-sm text-muted-foreground">Página {page}</span>
+      {page > 1 && (
+        <Button asChild size="sm" variant="outline">
+          <Link href={href(page - 1)}>Anterior</Link>
+        </Button>
+      )}
+      {hasNext && (
+        <Button asChild size="sm" variant="outline">
+          <Link href={href(page + 1)}>Siguiente</Link>
+        </Button>
+      )}
+    </nav>
+  );
+}
+function SearchForm({ value, label }: { value?: string; label: string }) {
+  return (
+    <form className="filter" role="search">
+      <Input aria-label={label} placeholder={label} name="q" defaultValue={value} />
+      <Button variant="outline" type="submit">
+        <Search aria-hidden="true" />
+        Buscar
+      </Button>
+    </form>
+  );
+}
 async function view(
   key: string,
   id: string | undefined,
   section: string,
-  user: string,
+  actor: User,
   q: Record<string, string>,
   canManage: boolean,
   isAdmin: boolean,
 ) {
+  const user = actor.id;
   const read = (path: string, params: Record<string, string> = {}) =>
     get(path, { admin: "1", limit: "100", ...params }, user);
   const options = async (kind: string) =>
@@ -87,14 +207,20 @@ async function view(
     ]);
     return (
       <div className="stack">
-        <section className="panel stack">
-          <h2>Próximos enfrentamientos</h2>
-          <MatchTable rows={list(upcoming)} admin />
-          <Link className="text-link" href="/admin/matches?upcoming=1">
-            Ver próximos enfrentamientos
-          </Link>
-        </section>
         <Stats data={record(stats)} />
+        <section className="grid gap-4">
+          <div className="between">
+            <h2>Próximos enfrentamientos</h2>
+            <Link className="text-link" href="/admin/matches?upcoming=1">
+              Ver todos
+            </Link>
+          </div>
+          <MatchesTable
+            rows={list(upcoming).map(toMatch)}
+            caption="Próximos enfrentamientos"
+            empty="No hay enfrentamientos pendientes."
+          />
+        </section>
       </div>
     );
   }
@@ -109,33 +235,8 @@ async function view(
       />
     );
   }
-  if (["users", "roles"].includes(key)) {
-    const rows = list(await read("users"));
-    return (
-      <div className="panel stack">
-        <Link className="btn" href="/admin/users/invite">
-          Crear cuenta por invitación
-        </Link>
-        {rows.length ? (
-          rows.map((r) => (
-            <section key={str(r, "id")}>
-              <p>Usuario {str(r, "userId")}</p>
-              <MemberEditor
-                userId={str(r, "userId")}
-                roles={r.roles as string[]}
-                locked={
-                  r.userId === user ||
-                  (r.roles as string[]).includes("SUPER_ADMIN")
-                }
-              />
-            </section>
-          ))
-        ) : (
-          <p>Sin miembros en esta lista.</p>
-        )}
-      </div>
-    );
-  }
+  if (key === "users" || key === "roles")
+    return <MembersTable actor={actor} page={q.page} />;
   if (key === "players" && id) {
     const p = id === "new" ? {} : record(await read("players/" + id));
     const accounts =
@@ -283,42 +384,34 @@ async function view(
       />
     );
   }
-  const resultEditor = (g: Record<string, unknown>) =>
-    (canManage || g.assignedToCurrentUser === true) &&
-    g.tournamentStatus !== "CANCELLED" && (
-      <ResultForm
-        game={{
-          id: str(g, "id"),
-          status: str(g, "status"),
-          whiteName: str(g, "whiteName"),
-          blackName: str(g, "blackName"),
-          result: str(g, "result", "") || undefined,
-          reason: str(g, "reason", "") || undefined,
-          playedAt: g.playedAt ? String(g.playedAt) : undefined,
-          pgn: str(g, "pgn", ""),
-          fen: str(g, "fen", ""),
-        }}
-        canManage={canManage}
-        isAdmin={isAdmin}
-      />
-    );
-  const scheduleEditor = (
-    g: Record<string, unknown>,
-    arbiters: { id: string; name: string }[],
-  ) =>
-    canManage &&
-    ["SCHEDULED", "IN_PROGRESS"].includes(str(g, "tournamentStatus")) &&
-    ["SCHEDULED", "IN_PROGRESS", "POSTPONED", "DISPUTED"].includes(
-      str(g, "status"),
-    ) && (
-      <ScheduleForm
-        id={str(g, "id")}
-        currentArbiter={str(g, "arbiterId", "")}
-        arbiters={arbiters.filter(
-          (arbiter) => ![g.whiteId, g.blackId].includes(arbiter.id),
-        )}
-      />
-    );
+  const toGame = (g: Row): AdminGame => ({
+    id: str(g, "id"),
+    matchId: str(g, "matchId"),
+    number: Number(g.number),
+    tournamentName: str(g, "tournamentName"),
+    whiteId: str(g, "whiteId"),
+    blackId: str(g, "blackId"),
+    whiteName: str(g, "whiteName"),
+    blackName: str(g, "blackName"),
+    status: str(g, "status"),
+    result: opt(g, "result"),
+    reason: opt(g, "reason"),
+    scheduledAt: iso(g.scheduledAt),
+    playedAt: iso(g.playedAt),
+    pgn: opt(g, "pgn"),
+    fen: opt(g, "fen"),
+    arbiterId: opt(g, "arbiterId"),
+    arbiterName: opt(g, "arbiterName"),
+    canEditResult:
+      (canManage || g.assignedToCurrentUser === true) &&
+      g.tournamentStatus !== "CANCELLED",
+    canSchedule:
+      canManage &&
+      ["SCHEDULED", "IN_PROGRESS"].includes(str(g, "tournamentStatus")) &&
+      ["SCHEDULED", "IN_PROGRESS", "POSTPONED", "DISPUTED"].includes(
+        str(g, "status"),
+      ),
+  });
   if (key === "matches" && id) {
     const [matchData, gameData, arbiters] = await Promise.all([
       read("matches/" + id),
@@ -333,6 +426,7 @@ async function view(
       { id: str(match, "playerA"), name: str(match, "whiteName") },
       { id: str(match, "playerB"), name: str(match, "blackName") },
     ];
+    const winner = players.find((p) => p.id === match.winnerId);
     const canAdd =
       canManage &&
       !match.winnerId &&
@@ -343,48 +437,56 @@ async function view(
       );
     return (
       <div className="stack">
-        <section className="panel stack">
-          <h2>{players.map((p) => p.name).join(" · ")}</h2>
-          <p>{str(match, "tournamentName")}</p>
-          {canAdd && (
-            <div className="flex flex-wrap gap-3">
-              <ScheduleMatchGame id={id} players={players} />
-              <ManualMatchResult id={id} players={players} />
+        <section className="panel grid gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="grid gap-1">
+              <small>
+                <Link href={"/admin/tournaments/" + str(match, "tournamentId")}>
+                  {str(match, "tournamentName")}
+                </Link>{" "}
+                · {stageLabel(str(match, "stage"), Number(match.round))}
+              </small>
+              <h2>
+                {players[0].name}
+                <span className="px-2 font-normal text-muted-foreground">vs.</span>
+                {players[1].name}
+              </h2>
+            </div>
+            {winner ? (
+              <Badge className="gap-1">
+                <Crown aria-hidden="true" />
+                Ganador · {winner.name}
+              </Badge>
+            ) : (
+              <Badge variant="outline">Sin decidir</Badge>
+            )}
+          </div>
+          {(canAdd || match.stage !== "LEAGUE") && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+              {canAdd ? <MatchActions id={id} players={players} /> : <span />}
+              {match.stage !== "LEAGUE" && (
+                <Link
+                  className="text-link"
+                  href={"/admin/tournaments/" + match.tournamentId + "/playoffs"}
+                >
+                  Gestionar eliminatorias ↗
+                </Link>
+              )}
             </div>
           )}
-          {match.stage !== "LEAGUE" && (
-            <Link
-              className="text-link"
-              href={"/admin/tournaments/" + match.tournamentId + "/playoffs"}
-            >
-              Gestionar eliminatorias ↗
-            </Link>
-          )}
         </section>
-        {games.length ? (
-          games.map((game) => (
-            <article className="panel stack" key={str(game, "id")}>
-              <h3>
-                Partida {str(game, "number")} · {str(game, "whiteName")} vs.{" "}
-                {str(game, "blackName")}
-              </h3>
-              <p>
-                {formats[str(game, "status")] ?? str(game, "status")} ·{" "}
-                {date(game.playedAt ?? game.scheduledAt, true)}
-              </p>
-              {typeof game.arbiterName === "string" && (
-                <p>Árbitro · {game.arbiterName}</p>
-              )}
-              {game.result != null && <p>Resultado {str(game, "result")}</p>}
-              {resultEditor(game)}
-              {scheduleEditor(game, arbiters)}
-            </article>
-          ))
-        ) : (
-          <p className="empty">
-            Aún no hay partidas registradas para este enfrentamiento.
-          </p>
-        )}
+        <section className="grid gap-3">
+          <h2>Partidas</h2>
+          <GamesTable
+            variant="match"
+            rows={games.map(toGame)}
+            canManage={canManage}
+            isAdmin={isAdmin}
+            arbiters={arbiters}
+            caption="Partidas del enfrentamiento"
+            empty="Aún no hay partidas registradas para este enfrentamiento."
+          />
+        </section>
       </div>
     );
   }
@@ -403,44 +505,101 @@ async function view(
       q: q.q ?? "",
       limit: "25",
       page: String(page),
-      ...(q.status ? { status: q.status } : {}),
+      ...(q.status && !upcoming ? { status: q.status } : {}),
       ...(upcoming ? { upcoming: "1" } : {}),
     }),
-    key === "calendar" && canManage ? options("arbiters") : [],
+    ["games", "results", "calendar"].includes(key) && canManage
+      ? options("arbiters")
+      : [],
   ]);
   const rows = list(data);
+  const pagination = (
+    <Pagination page={page} hasNext={rows.length === 25} q={q} />
+  );
+  if (["games", "results", "calendar"].includes(key)) {
+    const tabs: [string, string, boolean][] = [
+      ...(key === "calendar"
+        ? ([["/admin/calendar?upcoming=1", "Próximas con fecha", upcoming]] as [
+            string,
+            string,
+            boolean,
+          ][])
+        : []),
+      ...statusTabs.map(
+        ([value, label]): [string, string, boolean] => [
+          "/admin/" + key + (value ? "?status=" + value : ""),
+          label,
+          !upcoming && (q.status ?? "") === value,
+        ],
+      ),
+    ];
+    return (
+      <div className="grid gap-4">
+        <div className="admin-toolbar">
+          <nav className="tabs" aria-label="Filtrar por estado">
+            {tabs.map(([href, label, current]) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={current ? "page" : undefined}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          {key === "calendar" && (
+            <Link className="text-link" href="/admin/matches?upcoming=1">
+              Próximos enfrentamientos →
+            </Link>
+          )}
+        </div>
+        <GamesTable
+          variant={key as GamesTableVariant}
+          rows={rows.map(toGame)}
+          canManage={canManage}
+          isAdmin={isAdmin}
+          arbiters={arbiters}
+          caption={pages[key]}
+          empty={
+            upcoming
+              ? "No hay partidas próximas con fecha asignada."
+              : "Aún no hay partidas para esta selección."
+          }
+        />
+        {pagination}
+      </div>
+    );
+  }
+  if (key === "matches")
+    return (
+      <div className="grid gap-4">
+        <nav className="tabs" aria-label="Filtrar enfrentamientos">
+          <Link href="/admin/matches" aria-current={!upcoming ? "page" : undefined}>
+            Todos
+          </Link>
+          <Link
+            href="/admin/matches?upcoming=1"
+            aria-current={upcoming ? "page" : undefined}
+          >
+            Próximos
+          </Link>
+        </nav>
+        <MatchesTable
+          rows={rows.map(toMatch)}
+          caption="Enfrentamientos"
+          empty={
+            upcoming
+              ? "No hay enfrentamientos pendientes."
+              : "Aún no hay enfrentamientos."
+          }
+        />
+        {pagination}
+      </div>
+    );
   let body: React.ReactNode;
   if (key === "players" || key === "ratings")
     body = <PlayerList rows={rows} admin rank={key === "ratings"} />;
-  else if (key === "tournaments")
-    body = (
-      <section className="panel">
-        <Competitions rows={rows} admin />
-      </section>
-    );
-  else if (key === "matches")
-    body = (
-      <section className="panel">
-        {upcoming ? (
-          <MatchTable rows={rows} admin />
-        ) : (
-          <Table
-            headers={["Jugador A", "Jugador B", "Torneo", "Ganador"]}
-            rows={rows.map((match) => ({
-              href: "/admin/matches/" + str(match, "id"),
-              values: [
-                str(match, "whiteName"),
-                str(match, "blackName"),
-                str(match, "tournamentName"),
-                match.winnerId
-                  ? str(match, match.winnerId === match.playerA ? "whiteName" : "blackName")
-                  : "—",
-              ],
-            }))}
-          />
-        )}
-      </section>
-    );
+  else if (key === "tournaments") body = <Competitions rows={rows} admin />;
   else if (key === "audit")
     body = (
       <Table
@@ -452,131 +611,26 @@ async function view(
     );
   else if (key === "seasons")
     body = (
-      <>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <Table
           headers={["Temporada", "Desde", "Hasta"]}
           rows={rows.map((r) => ({
             values: [str(r, "name"), date(r.startsAt), date(r.endsAt)],
           }))}
         />
-        <h2>Nueva temporada</h2>
-        <Editor kind="seasons" />
-      </>
-    );
-  else
-    body = (
-      <div className="stack">
-        {rows.length ? (
-          rows.map((g) => (
-            <article className="panel stack" key={str(g, "id")}>
-              <small>
-                {str(g, "tournamentName")} · Partida {str(g, "number")}
-              </small>
-              <h3>
-                {str(g, "whiteName")} · {str(g, "blackName")}
-              </h3>
-              <div className="flex flex-wrap items-center gap-3">
-                <Badge variant="secondary">
-                  {formats[str(g, "status")] ?? str(g, "status")}
-                </Badge>
-                <Link
-                  className="text-link"
-                  href={"/admin/matches/" + g.matchId}
-                >
-                  Abrir enfrentamiento ↗
-                </Link>
-              </div>
-              {g.result != null && <p>Resultado {str(g, "result")}</p>}
-              {key === "calendar" ? (
-                <>
-                  <p>Fecha · {date(g.scheduledAt, true)}</p>
-                  {typeof g.arbiterName === "string" && (
-                    <p>Árbitro · {g.arbiterName}</p>
-                  )}
-                  {scheduleEditor(g, arbiters)}
-                  {resultEditor(g)}
-                </>
-              ) : (
-                resultEditor(g)
-              )}
-            </article>
-          ))
-        ) : (
-          <p className="empty">Aún no hay partidas.</p>
-        )}
+        <section className="grid gap-3">
+          <h2>Nueva temporada</h2>
+          <Editor kind="seasons" />
+        </section>
       </div>
     );
   return (
-    <div className="stack">
-      {key === "players" && isAdmin && (
-        <Link className="btn" href="/admin/players/new">
-          Nuevo jugador
-        </Link>
-      )}
+    <div className="grid gap-4">
       {["players", "tournaments", "seasons", "ratings"].includes(key) && (
-        <form className="filter">
-          <Input
-            aria-label="Buscar por nombre"
-            placeholder="Buscar por nombre"
-            name="q"
-            defaultValue={q.q}
-          />
-          <Button className="btn outline">Buscar</Button>
-        </form>
-      )}
-      {["results", "games", "calendar"].includes(key) && (
-        <form className="filter">
-          <FormSelect
-            name="status"
-            label="Estado de partida"
-            defaultValue={q.status ?? ""}
-            choices={[
-              { value: "", label: "Todos los estados" },
-              { value: "SCHEDULED", label: "Programadas" },
-              { value: "RESULT_SUBMITTED", label: "Por confirmar" },
-              { value: "COMPLETED", label: "Confirmadas" },
-              { value: "CANCELLED", label: "Canceladas" },
-            ]}
-          />
-          <Button className="btn outline">Filtrar</Button>
-        </form>
-      )}
-      {key === "calendar" && (
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant={q.upcoming === "1" ? "outline" : "default"}>
-            <Link href="/admin/calendar">Todas</Link>
-          </Button>
-          <Button asChild variant={q.upcoming === "1" ? "default" : "outline"}>
-            <Link href="/admin/calendar?upcoming=1">Próximas partidas con fecha</Link>
-          </Button>
-          <Link className="text-link" href="/admin/matches?upcoming=1">
-            Próximos enfrentamientos
-          </Link>
-        </div>
-      )}
-      {key === "matches" && (
-        <nav className="tabs" aria-label="Filtrar enfrentamientos">
-          <Link href="/admin/matches" aria-current={!upcoming ? "page" : undefined}>
-            Todos
-          </Link>
-          <Link href="/admin/matches?upcoming=1" aria-current={upcoming ? "page" : undefined}>
-            Próximos
-          </Link>
-        </nav>
+        <SearchForm value={q.q} label="Buscar por nombre" />
       )}
       {body}
-      <div className="tabs">
-        {[page - 1, page + 1]
-          .filter((n) => n >= 1 && (n <= page || rows.length === 25))
-          .map((n) => (
-            <Link
-              href={"?" + new URLSearchParams({ ...q, page: String(n) })}
-              key={n}
-            >
-              {n < page ? "Anterior" : "Siguiente"}
-            </Link>
-          ))}
-      </div>
+      {pagination}
     </div>
   );
 }
@@ -600,10 +654,7 @@ export default async function Admin({
       (key !== "tournaments" || !Object.hasOwn(sections, section)))
   )
     notFound();
-  const member = await requireAdmin(user.id).catch((e) => {
-    if (e instanceof ServiceError && e.status === 403) return null;
-    throw e;
-  });
+  const member = await adminMembership(user.id);
   if (!member)
     return (
       <p className="notice">
@@ -614,6 +665,7 @@ export default async function Admin({
     ["SUPER_ADMIN", "CLUB_ADMIN"].includes(r),
   );
   const canManage = isAdmin || member.roles.includes("TOURNAMENT_MANAGER");
+  const managingMembers = key === "users" || key === "roles";
   if (!isAdmin && (restricted.includes(key) || (key === "players" && id)))
     return (
       <p className="notice">
@@ -625,52 +677,69 @@ export default async function Admin({
       (v): v is [string, string] => typeof v[1] === "string",
     ),
   );
+  const heading =
+    id === "new"
+      ? key === "players"
+        ? "Nuevo jugador"
+        : "Nuevo torneo"
+      : pages[key];
+  const headerAction =
+    key === "tournaments" && !id && canManage ? (
+      <Button asChild>
+        <Link href="/admin/tournaments/new">Nuevo torneo</Link>
+      </Button>
+    ) : key === "players" && !id && isAdmin ? (
+      <Button asChild>
+        <Link href="/admin/players/new">Nuevo jugador</Link>
+      </Button>
+    ) : managingMembers ? (
+      <Button asChild>
+        <Link href="/admin/users/invite">Invitar miembro</Link>
+      </Button>
+    ) : null;
   return (
     <div className="admin">
       <aside aria-label="Módulos administrativos">
-        <h2 style={{ marginBottom: 16 }}>Gestión del club</h2>
-        {Object.entries(pages)
-          .filter(([k]) => isAdmin || !restricted.includes(k))
-          .map(([k, v]) => (
-            <Link
-              key={k}
-              aria-current={k === key ? "page" : undefined}
-              href={k === "dashboard" ? "/admin" : "/admin/" + k}
-            >
-              {v}
-            </Link>
-          ))}
-        <Link href="/account">Mi cuenta</Link>
+        <h2>Gestión del club</h2>
+        {navigation.map(({ group, items }) => {
+          const visible = items.filter(([k]) => isAdmin || !restricted.includes(k));
+          if (!visible.length) return null;
+          return (
+            <div key={group} className="contents">
+              <span className="nav-group">{group}</span>
+              {visible.map(([k, Icon]) => (
+                <Link
+                  key={k}
+                  aria-current={k === key ? "page" : undefined}
+                  href={k === "dashboard" ? "/admin" : "/admin/" + k}
+                >
+                  <Icon aria-hidden="true" />
+                  {pages[k]}
+                </Link>
+              ))}
+            </div>
+          );
+        })}
       </aside>
-      <div>
-        <p className="crumb">
-          <Link href="/admin">Administración</Link>　/　{pages[key]}
-        </p>
-        <div
-          className={
-            key === "tournaments" && !id
-              ? "between tournament-list-heading"
-              : undefined
-          }
-        >
-          <h1 className="title">
-            {id === "new"
-              ? key === "players"
-                ? "Nuevo jugador"
-                : "Nuevo torneo"
-              : pages[key]}
-          </h1>
-          {key === "tournaments" && !id && canManage && (
-            <Button asChild>
-              <Link href="/admin/tournaments/new">Nuevo torneo</Link>
-            </Button>
+      <div className="min-w-0">
+        <nav aria-label="Ruta de navegación" className="crumb">
+          <Link href="/admin">Administración</Link>
+          {key !== "dashboard" && (
+            <>
+              <span className="px-2" aria-hidden="true">/</span>
+              {id ? <Link href={"/admin/" + key}>{pages[key]}</Link> : pages[key]}
+            </>
           )}
+        </nav>
+        <div className="between admin-list-heading">
+          <h1 className="title">{heading}</h1>
+          {headerAction}
         </div>
         {await view(
           key,
           id,
           section,
-          user.id,
+          user,
           q,
           canManage,
           isAdmin,

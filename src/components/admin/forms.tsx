@@ -14,6 +14,17 @@ import {
 } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { roleNames } from "@/modules/clubs/roles";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -56,8 +67,10 @@ export function useMutation() {
       await action();
       setStatus("Operación completada.");
       router.refresh();
+      return true;
     } catch (e) {
       setStatus(e instanceof Error ? e.message : "Error de conexión.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -778,68 +791,80 @@ export function Settings({
     </form>
   );
 }
-const roleNames: Record<string, string> = {
-  CLUB_ADMIN: "Administrador del club",
-  TOURNAMENT_MANAGER: "Director de torneo",
-  ARBITER: "Árbitro",
-  PLAYER: "Jugador",
-  VIEWER: "Espectador",
-  SUPER_ADMIN: "Superadministrador",
-};
 export function MemberEditor({
   userId,
   roles,
-  locked,
+  label,
 }: {
   userId: string;
   roles: string[];
-  locked: boolean;
+  label: string;
 }) {
-  const op = useMutation();
-  const [selected, set] = useState(roles);
   return (
-    <Collapsible>
-      <CollapsibleTrigger asChild>
-        <Button type="button" variant="outline">
-          {roles.map((r) => roleNames[r]).join(", ")}
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={`Editar roles de ${label}`}
+        >
+          Editar roles
         </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        {!locked && (
-          <div className="fields">
-            {Object.entries(roleNames)
-              .filter(([r]) => r !== "SUPER_ADMIN")
-              .map(([key, label]) => (
-                <label className="row" key={key}>
-                  <Checkbox
-                    aria-label={label}
-                    checked={selected.includes(key)}
-                    onCheckedChange={(checked) =>
-                      set(
-                        checked === true
-                          ? [...selected, key]
-                          : selected.filter((r) => r !== key),
-                      )
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
-            <Button
-              disabled={op.busy || !selected.length}
-              onClick={() =>
-                op.run(() =>
-                  mutate("members", { userId, roles: selected }, "PATCH"),
-                )
-              }
-            >
-              Guardar roles
-            </Button>
-          </div>
-        )}
-        <p role="status">{op.status}</p>
-      </CollapsibleContent>
-    </Collapsible>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Editar roles</DialogTitle>
+          <DialogDescription className="wrap-anywhere">{label}</DialogDescription>
+        </DialogHeader>
+        <MemberRoleForm userId={userId} roles={roles} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MemberRoleForm({ userId, roles }: { userId: string; roles: string[] }) {
+  const op = useMutation();
+  const [selected, setSelected] = useState(roles);
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void op.run(() => mutate("members", { userId, roles: selected }, "PATCH"));
+      }}
+    >
+      <fieldset className="grid gap-3">
+        <legend className="sr-only">Roles del miembro</legend>
+        {Object.entries(roleNames)
+          .filter(([role]) => role !== "SUPER_ADMIN")
+          .map(([role, label]) => (
+            <div className="flex items-center gap-2" key={role}>
+              <Checkbox
+                id={`${userId}-${role}`}
+                checked={selected.includes(role)}
+                onCheckedChange={(checked) =>
+                  setSelected((current) =>
+                    checked === true
+                      ? [...current, role]
+                      : current.filter((r) => r !== role),
+                  )
+                }
+              />
+              <label htmlFor={`${userId}-${role}`}>{label}</label>
+            </div>
+          ))}
+      </fieldset>
+      {op.status && <p className="text-sm" role="status">{op.status}</p>}
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="outline">Cerrar</Button>
+        </DialogClose>
+        <Button type="submit" disabled={op.busy || !selected.length}>
+          Guardar roles
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 export function AccountLink({
@@ -881,71 +906,6 @@ export function AccountLink({
   );
 }
 
-export function ScheduleForm({
-  id,
-  arbiters,
-  currentArbiter,
-}: {
-  id: string;
-  arbiters: Choice[];
-  currentArbiter: string;
-}) {
-  const op = useMutation();
-  const [at, set] = useState(""),
-    [arbiter, setArbiter] = useState(currentArbiter);
-  return (
-    <form
-      className="fields"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void op.run(() =>
-          mutate(
-            "games/" + id,
-            {
-              ...(at
-                ? {
-                    scheduledAt: new Date(
-                      at.replace(" ", "T") + "-04:00",
-                    ).toISOString(),
-                  }
-                : {}),
-              ...(arbiter === currentArbiter
-                ? {}
-                : { arbiterId: arbiter || null }),
-            },
-            "PATCH",
-          ),
-        );
-      }}
-    >
-      <label>
-        Horario (Santo Domingo)
-        <DateField
-          label="Horario (Santo Domingo)"
-          withTime
-          value={at}
-          onValueChange={set}
-        />
-      </label>
-      <label>
-        Árbitro
-        <FormSelect
-          label="Árbitro"
-          value={arbiter}
-          onValueChange={setArbiter}
-          choices={[
-            { value: "", label: "Sin asignar" },
-            ...arbiters.map((a) => ({ value: a.id, label: a.name })),
-          ]}
-        />
-      </label>
-      <Button disabled={op.busy || (!at && arbiter === currentArbiter)}>
-        Guardar programación
-      </Button>
-      <p role="status">{op.status}</p>
-    </form>
-  );
-}
 export function TournamentEditor({
   id,
   name,

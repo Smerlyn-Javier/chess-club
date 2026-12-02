@@ -1,5 +1,5 @@
 import { serverClient } from "@/lib/supabase/server";
-import { NextResponse } from "next/server";
+import { redirect } from "next/navigation";
 export async function GET(req: Request) {
   const url = new URL(req.url),
     type = url.searchParams.get("type"),
@@ -8,7 +8,7 @@ export async function GET(req: Request) {
     const { error } = await (
       await serverClient()
     ).auth.verifyOtp({ token_hash, type });
-    if (!error) return NextResponse.redirect(new URL("/account", url));
+    if (!error) redirect("/account/password");
   }
-  return NextResponse.redirect(new URL("/login?error=1", url));
+  redirect("/login?error=1");
 }

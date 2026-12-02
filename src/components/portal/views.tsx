@@ -193,7 +193,7 @@ export function Stats({ data }: { data: Row }) {
   );
   return (
     <div className="stack">
-      <div className="grid">
+      <div className="auto-grid">
         {entries.map(([k, v]) => (
           <div className="metric" key={k}>
             <div>

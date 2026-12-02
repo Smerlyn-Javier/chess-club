@@ -143,7 +143,7 @@ export function Calendar({ events }: { events: Event[] }) {
   );
   return (
     <section className="panel stack">
-      <div className="grid">
+      <div className="auto-grid">
         {select(
           "Jugador",
           events.flatMap((e) => [e.white, e.black]),

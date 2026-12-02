@@ -11,14 +11,18 @@ La aplicación arranca con Next.js y Prisma 7 en un monolito modular. La base de
 | Playoffs | Series, seeding, desempate adicional por API, campeón y tercer lugar configurable. Los cuadros se avanzan desde administración. La resolución manual y la configuración de siembra alternativa tienen cobertura parcial en la interfaz. |
 | Portal | Inicio, jugadores, rankings, torneos, partidas, calendario e iCalendar, estadísticas, comparador y campeones. La lista de próximos enfrentamientos incluye cruces con fecha por definir. La cobertura de BI y reconocimientos es parcial. |
 | Historial Excel | Importación del libro real mediante CLI, con validación e inserción idempotente de jugadores, liga, semifinales y series pendientes. La discrepancia de rating histórico está registrada para resolución. |
-| Integraciones | Autenticación SSR con Supabase. SQL de configuración para fotos públicas y señales Realtime. Invitaciones requieren una clave de servidor. |
+| Integraciones | Autenticación SSR con Supabase. SQL de configuración para fotos públicas y señales Realtime. Las invitaciones y la consulta del correo de otros miembros usan SUPABASE_SECRET_KEY en el servidor. |
 | Despliegue | Lockfile, automatización CI, health check y configuración Vercel. Producción requiere credenciales, aprovisionamiento y autorización. |
 
 ## Rutas
 
-Portal público: /, /players, /players/[slug], /rankings, /tournaments, /tournaments/[slug] y pestañas /entries, /standings, /schedule, /results, /bracket, /statistics y /rules. También /matches, /matches/[id], /calendar, /statistics, /compare y /hall-of-fame.
+La portada del portal reúne la presentación del club y sus métricas en /. El portal incluye /players, /players/[slug], /rankings, /tournaments, /tournaments/[slug] y pestañas /entries, /standings, /schedule, /results, /bracket, /statistics y /rules. También /matches, /matches/[id], /calendar, /statistics, /compare y /hall-of-fame.
+
+El botón Admin de la navegación pública lleva a /login si la sesión está cerrada. Tras autenticarse, las cuentas con permisos de gestión o arbitraje aterrizan en el Resumen (/admin) y las demás vuelven a /. El menú Mi cuenta permite cambiar la contraseña y cerrar sesión. Los enlaces de recuperación e invitación verificados abren /account/password, y la antigua ruta /account redirige al inicio con una sesión activa.
 
 Administración: /admin, /admin/players, /admin/players/new, /admin/players/[id], /admin/seasons, /admin/tournaments, /admin/tournaments/new, /admin/tournaments/[id] con /entries, /rounds, /pairings, /standings y /playoffs, más /admin/matches, /admin/matches/[id], /admin/games, /admin/results, /admin/calendar, /admin/arbiters, /admin/ratings, /admin/achievements, /admin/users, /admin/roles, /admin/settings y /admin/audit.
+
+Enfrentamientos, Partidas, Resultados, Calendario y el detalle de cada enfrentamiento usan tablas con acciones por fila: el resultado se registra o corrige en un panel lateral, la programación y el árbitro en un diálogo, y retirar un resultado o cancelar una partida exige confirmación con motivo. Las partidas se filtran por estado mediante pestañas y la paginación es común a todos los listados.
 
 El contrato REST v1 está en public/openapi.json. Las migraciones versionadas contienen entidades de club, miembros, jugadores, temporadas, torneos, rondas, inscripciones, encuentros, partidas, ratings, revisiones, auditoría, lotes de importación, catálogos, cuota y búsqueda.
 

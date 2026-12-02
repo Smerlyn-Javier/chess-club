@@ -53,7 +53,7 @@ export async function Profile({ player }: { player: Row }) {
         </div>
         <small>Miembro desde {date(player.joinedAt)}</small>
       </section>
-      <div className="grid">
+      <div className="auto-grid">
         {Object.entries({
           "Rating interno": current,
           Posición: str(player, "position"),
@@ -70,7 +70,7 @@ export async function Profile({ player }: { player: Row }) {
         ))}
       </div>
       <Stats data={s} />
-      <div className="grid">
+      <div className="auto-grid">
         <div className="panel">
           <h2>Evolución de rating</h2>
           {hist.length ? (
