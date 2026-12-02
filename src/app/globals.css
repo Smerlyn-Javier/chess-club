@@ -345,7 +345,8 @@ html[data-theme="dark"] {
     color: #243325;
     margin-top: 5px;
   }
-  .grid {
+  /* Rejilla adaptable de tarjetas (no confundir con la utilidad `grid`). */
+  .auto-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
     gap: 16px;
